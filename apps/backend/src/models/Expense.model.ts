@@ -1,0 +1,41 @@
+import { PAYMENT_METHODS } from '@family-expense-manager/shared';
+import { Schema, model } from 'mongoose';
+
+const receiptSchema = new Schema(
+  {
+    url: { type: String, trim: true },
+    publicId: { type: String, trim: true },
+  },
+  { _id: false },
+);
+
+const expenseSchema = new Schema(
+  {
+    familyId: { type: Schema.Types.ObjectId, ref: 'Family', required: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    paidBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    title: { type: String, required: true, trim: true, maxlength: 160 },
+    amountPaise: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: { validator: Number.isSafeInteger, message: 'Amount must be an integer in paise.' },
+    },
+    categoryId: { type: Schema.Types.ObjectId, ref: 'ExpenseCategory', required: true },
+    description: { type: String, trim: true, maxlength: 1000 },
+    paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
+    expenseDate: { type: Date, required: true },
+    receipt: { type: receiptSchema },
+    notes: { type: String, trim: true, maxlength: 1000 },
+    isDeleted: { type: Boolean, default: false, required: true },
+    deletedAt: { type: Date },
+    deletedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true },
+);
+
+expenseSchema.index({ familyId: 1, expenseDate: -1 });
+expenseSchema.index({ familyId: 1, categoryId: 1 });
+expenseSchema.index({ familyId: 1, createdBy: 1, expenseDate: -1 });
+
+export const ExpenseModel = model('Expense', expenseSchema);

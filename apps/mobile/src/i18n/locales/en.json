@@ -1,0 +1,19 @@
+{
+  "app": {
+    "name": "Family Expense Manager",
+    "welcomeTitle": "Manage family expenses together",
+    "welcomeDescription": "A clearer view of your family's finances starts here.",
+    "login": "Log in",
+    "register": "Create account",
+    "preview": "Preview app screens",
+    "loginTitle": "Welcome back",
+    "registerTitle": "Create your account",
+    "authPlaceholder": "This screen will be connected in a future phase.",
+    "home": "Home",
+    "transactions": "Transactions",
+    "addExpense": "Add Expense",
+    "reports": "Reports",
+    "profile": "Profile",
+    "placeholderDescription": "This screen is ready for a future phase."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "family-expense-manager",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace @family-expense-manager/backend",
+    "dev:mobile": "npm run start --workspace @family-expense-manager/mobile",
+    "build": "npm run build --workspace @family-expense-manager/shared && npm run build --workspace @family-expense-manager/backend",
+    "lint": "eslint . --ext .ts,.tsx,.js,.mjs",
+    "format": "prettier --write .",
+    "seed:categories": "npm run seed:categories --workspace @family-expense-manager/backend"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.2",
+    "typescript-eslint": "^8.46.0"
+  }
+}
