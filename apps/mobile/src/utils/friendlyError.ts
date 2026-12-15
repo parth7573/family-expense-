@@ -1,0 +1,48 @@
+import axios from 'axios';
+import type { TFunction } from 'i18next';
+
+const apiMessageKeys: Record<string, string> = {
+  'That family code was not found. Check it and try again.': 'errors.familyCodeNotFound',
+  'You already belong to an active family.': 'errors.alreadyInFamily',
+  'Transfer admin access to another family member before deleting your account.':
+    'errors.lastAdminDelete',
+  'Transfer admin access to another family member before leaving.': 'errors.lastAdminLeave',
+  'Promote another family member before removing the last admin.': 'errors.lastAdminRemove',
+  'A family must have at least one admin.': 'errors.lastAdminRole',
+};
+
+const firebaseCodeKeys: Record<string, string> = {
+  'auth/email-already-in-use': 'errors.emailInUse',
+  'auth/wrong-password': 'errors.wrongPassword',
+  'auth/user-not-found': 'errors.userNotFound',
+  'auth/invalid-credential': 'errors.invalidCredential',
+  'auth/weak-password': 'errors.weakPassword',
+  'auth/invalid-email': 'errors.invalidEmailFirebase',
+  'auth/network-request-failed': 'errors.network',
+  'auth/too-many-requests': 'errors.tooManyRequests',
+};
+
+export function friendlyError(error: unknown, t: TFunction): string {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    if (!error.response) return `${t('errors.network')} (no HTTP status)`;
+
+    const message = error.response.data?.message;
+    const key = message ? apiMessageKeys[message] : undefined;
+    const friendlyMessage = key
+      ? t(key)
+      : error.response.status === 401
+        ? t('errors.invalidCredential')
+        : error.response.status === 429
+          ? t('errors.tooManyRequests')
+          : t('errors.server');
+
+    return `${friendlyMessage} (HTTP ${error.response.status})`;
+  }
+
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const key = firebaseCodeKeys[String(error.code)];
+    if (key) return t(key);
+  }
+
+  return t('errors.server');
+}

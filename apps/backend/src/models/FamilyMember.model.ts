@@ -13,5 +13,9 @@ const familyMemberSchema = new Schema(
 );
 
 familyMemberSchema.index({ userId: 1, familyId: 1 }, { unique: true });
+familyMemberSchema.index(
+  { userId: 1 },
+  { unique: true, partialFilterExpression: { status: 'active' } },
+);
 
 export const FamilyMemberModel = model('FamilyMember', familyMemberSchema);

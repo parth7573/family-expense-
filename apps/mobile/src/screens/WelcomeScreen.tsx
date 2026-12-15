@@ -35,9 +35,6 @@ export function WelcomeScreen({ navigation }: Props) {
         >
           {t('app.register')}
         </Button>
-        <Button mode="text" onPress={() => navigation.getParent()?.navigate('Main')}>
-          {t('app.preview')}
-        </Button>
       </View>
     </Surface>
   );

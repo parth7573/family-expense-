@@ -7,7 +7,9 @@
     "dev": "npm run build --workspace @family-expense-manager/shared && ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "seed:categories": "npm run build --workspace @family-expense-manager/shared && ts-node-dev --transpile-only scripts/seed-categories.ts"
+    "seed:categories": "npm run build --workspace @family-expense-manager/shared && ts-node-dev --transpile-only scripts/seed-categories.ts",
+    "pretest": "npm run build --workspace @family-expense-manager/shared",
+    "test": "jest --runInBand"
   },
   "dependencies": {
     "@family-expense-manager/shared": "*",
@@ -16,6 +18,7 @@
     "express": "^4.21.2",
     "express-mongo-sanitize": "^2.2.0",
     "express-rate-limit": "^7.5.1",
+    "firebase-admin": "^13.6.0",
     "helmet": "^8.1.0",
     "mongoose": "^9.13.5",
     "morgan": "^1.10.1",
@@ -24,9 +27,14 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",
+    "@types/jest": "^29.5.14",
     "@types/morgan": "^1.9.10",
     "@types/node": "^24.10.0",
+    "@types/supertest": "^6.0.3",
+    "jest": "^29.7.0",
+    "supertest": "^7.1.4",
     "ts-node-dev": "^2.0.0",
+    "ts-jest": "^29.4.5",
     "typescript": "^5.9.3"
   }
 }

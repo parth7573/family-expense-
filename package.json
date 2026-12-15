@@ -12,10 +12,15 @@
     "build": "npm run build --workspace @family-expense-manager/shared && npm run build --workspace @family-expense-manager/backend",
     "lint": "eslint . --ext .ts,.tsx,.js,.mjs",
     "format": "prettier --write .",
-    "seed:categories": "npm run seed:categories --workspace @family-expense-manager/backend"
+    "seed:categories": "npm run seed:categories --workspace @family-expense-manager/backend",
+    "test:backend": "npm run test --workspace @family-expense-manager/backend"
+  },
+  "dependencies": {
+    "@firebase/app": "0.14.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@types/react": "^19.3.4",
     "eslint": "^9.39.0",
     "prettier": "^3.6.2",
     "typescript-eslint": "^8.46.0"

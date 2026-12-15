@@ -4,6 +4,14 @@ export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
   Register: undefined;
+  ForgotPassword: undefined;
+};
+
+export type FamilyStackParamList = {
+  FamilySetup: undefined;
+  CreateFamily: undefined;
+  JoinFamily: undefined;
+  InviteCode: { inviteCode: string };
 };
 
 export type MainTabParamList = {
@@ -16,5 +24,6 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
+  Family: NavigatorScreenParams<FamilyStackParamList> | undefined;
   Main: undefined;
 };

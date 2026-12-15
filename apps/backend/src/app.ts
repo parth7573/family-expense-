@@ -7,7 +7,10 @@ import { env } from './config/env';
 import { errorHandlerMiddleware } from './middlewares/errorHandler.middleware';
 import { notFoundMiddleware } from './middlewares/notFound.middleware';
 import { requestLoggerMiddleware } from './middlewares/requestLogger.middleware';
+import { authRouter } from './routes/auth.routes';
+import { familiesRouter } from './routes/families.routes';
 import { healthRouter } from './routes/health.routes';
+import { usersRouter } from './routes/users.routes';
 
 export const app = express();
 
@@ -33,6 +36,9 @@ app.use(mongoSanitize());
 app.use(requestLoggerMiddleware);
 
 app.use('/api/v1/health', healthRouter);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/users', usersRouter);
+app.use('/api/v1/families', familiesRouter);
 
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);

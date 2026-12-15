@@ -1,0 +1,10 @@
+process.env.NODE_ENV = 'test';
+process.env.PORT = '3000';
+process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/family-expense-manager-test';
+process.env.FIREBASE_PROJECT_ID = 'family-expense-manager-test';
+process.env.FIREBASE_CLIENT_EMAIL = 'firebase-test@example.com';
+process.env.FIREBASE_PRIVATE_KEY = 'test-private-key';
+process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+process.env.CLOUDINARY_API_KEY = 'test-key';
+process.env.CLOUDINARY_API_SECRET = 'test-secret';
+process.env.CORS_ORIGIN = 'http://localhost:8081';
