@@ -16,10 +16,16 @@ export type FamilyStackParamList = {
 
 export type MainTabParamList = {
   Home: undefined;
-  Transactions: undefined;
+  Transactions: NavigatorScreenParams<ExpenseStackParamList>;
   AddExpense: undefined;
   Reports: undefined;
   Profile: undefined;
+};
+
+export type ExpenseStackParamList = {
+  Transactions: undefined;
+  ExpenseDetail: { expenseId: string };
+  EditExpense: { expenseId: string };
 };
 
 export type ProfileStackParamList = {

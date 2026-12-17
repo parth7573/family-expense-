@@ -75,6 +75,15 @@ export const shadows = {
 export const componentSizes = {
   buttonHeight: 56,
   buttonRadius: 28,
+  touchTarget: 48,
+  categoryCircle: 72,
+  categoryGlyph: 30,
+  categoryIcon: 48,
+  colorSwatch: 40,
+  categoryLabelHeight: 40,
+  categoryTileHeight: 112,
+  amountInputHeight: 76,
+  skeletonRow: 64,
   tab: 11,
 } as const;
 

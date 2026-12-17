@@ -1,4 +1,9 @@
-import type { FamilyRole } from '@family-expense-manager/shared';
+import type {
+  CategoryColorKey,
+  CategoryIconKey,
+  FamilyRole,
+  PaymentMethod,
+} from '@family-expense-manager/shared';
 
 export interface UserProfile {
   id: string;
@@ -36,4 +41,87 @@ export interface CurrentProfileResponse {
   user: UserProfile;
   family: FamilySummary | null;
   role: FamilyRole | null;
+}
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  iconKey: CategoryIconKey;
+  colorKey: CategoryColorKey;
+  isSystem: boolean;
+  isActive: boolean;
+}
+
+export interface ExpensePerson {
+  id: string;
+  name: string;
+  profileImage: string | null;
+}
+
+export interface Expense {
+  id: string;
+  familyId: string;
+  createdBy: ExpensePerson;
+  paidBy: ExpensePerson;
+  title: string;
+  amountPaise: number;
+  categoryId: string;
+  category: ExpenseCategory | null;
+  description: string | null;
+  paymentMethod: PaymentMethod;
+  expenseDate: string;
+  receipt: { url?: string; publicId?: string } | null;
+  notes: string | null;
+  isDeleted: boolean;
+  deletedAt: string | null;
+  deletedBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface ExpensePagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface ExpenseListResponse {
+  expenses: Expense[];
+  pagination: ExpensePagination;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  iconKey: CategoryIconKey;
+  colorKey: CategoryColorKey;
+}
+
+export interface CreateExpenseInput {
+  title?: string;
+  amountPaise: number;
+  categoryId: string;
+  paidBy?: string;
+  paymentMethod: PaymentMethod;
+  expenseDate: string;
+  description?: string;
+  notes?: string;
+  receipt?: { url: string; publicId: string };
+}
+
+export type UpdateExpenseInput = Partial<CreateExpenseInput>;
+
+export interface ExpenseFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  memberId?: string;
+  categoryId?: string;
+  paymentMethod?: PaymentMethod;
+  dateFrom?: string;
+  dateTo?: string;
+  minAmountPaise?: number;
+  maxAmountPaise?: number;
 }

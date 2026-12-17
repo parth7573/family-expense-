@@ -1,25 +1,35 @@
 import mongoose from 'mongoose';
-import { DEFAULT_EXPENSE_CATEGORIES } from '@family-expense-manager/shared';
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_EXPENSE_CATEGORY_DETAILS,
+} from '@family-expense-manager/shared';
 import { connectDatabase } from '../src/config/database';
 import { ExpenseCategoryModel } from '../src/models/ExpenseCategory.model';
 
 async function seedDefaultCategories(): Promise<void> {
   await connectDatabase();
 
-  const operations = DEFAULT_EXPENSE_CATEGORIES.map((name) => ({
-    updateOne: {
-      filter: { isSystem: true, name },
-      update: {
-        $setOnInsert: {
-          name,
-          normalizedName: name.toLowerCase(),
-          isSystem: true,
-          isActive: true,
+  const operations = DEFAULT_EXPENSE_CATEGORIES.map((name) => {
+    const details = DEFAULT_EXPENSE_CATEGORY_DETAILS[name];
+    return {
+      updateOne: {
+        filter: { isSystem: true, name, familyId: { $exists: false } },
+        update: {
+          $set: {
+            iconKey: details.iconKey,
+            colorKey: details.colorKey,
+            translationKey: details.translationKey,
+          },
+          $setOnInsert: {
+            normalizedName: name.toLowerCase(),
+            isActive: true,
+            isDeleted: false,
+          },
         },
+        upsert: true,
       },
-      upsert: true,
-    },
-  }));
+    };
+  });
 
   await ExpenseCategoryModel.bulkWrite(operations);
   console.info(`Seeded ${DEFAULT_EXPENSE_CATEGORIES.length} default expense categories.`);

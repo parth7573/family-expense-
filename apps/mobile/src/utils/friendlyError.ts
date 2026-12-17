@@ -9,6 +9,12 @@ const apiMessageKeys: Record<string, string> = {
   'Transfer admin access to another family member before leaving.': 'errors.lastAdminLeave',
   'Promote another family member before removing the last admin.': 'errors.lastAdminRemove',
   'A family must have at least one admin.': 'errors.lastAdminRole',
+  'A category with this name already exists.': 'errors.categoryExists',
+  'Choose an active category from this family.': 'errors.categoryUnavailable',
+  'Choose an active member of this family.': 'errors.paidByUnavailable',
+  'The selected family member is not available.': 'errors.memberUnavailable',
+  'You can only change expenses you added.': 'errors.expensePermission',
+  'Expense not found.': 'errors.expenseNotFound',
 };
 
 const firebaseCodeKeys: Record<string, string> = {

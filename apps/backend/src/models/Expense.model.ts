@@ -18,8 +18,12 @@ const expenseSchema = new Schema(
     amountPaise: {
       type: Number,
       required: true,
-      min: 0,
-      validate: { validator: Number.isSafeInteger, message: 'Amount must be an integer in paise.' },
+      min: 1,
+      max: 1_000_000_000,
+      validate: {
+        validator: (amount: number) => Number.isSafeInteger(amount),
+        message: 'Amount must be an integer in paise.',
+      },
     },
     categoryId: { type: Schema.Types.ObjectId, ref: 'ExpenseCategory', required: true },
     description: { type: String, trim: true, maxlength: 1000 },
@@ -36,6 +40,7 @@ const expenseSchema = new Schema(
 
 expenseSchema.index({ familyId: 1, expenseDate: -1 });
 expenseSchema.index({ familyId: 1, categoryId: 1 });
+expenseSchema.index({ familyId: 1, paidBy: 1, expenseDate: -1 });
 expenseSchema.index({ familyId: 1, createdBy: 1, expenseDate: -1 });
 
 export const ExpenseModel = model('Expense', expenseSchema);

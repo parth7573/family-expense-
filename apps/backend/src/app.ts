@@ -8,6 +8,8 @@ import { errorHandlerMiddleware } from './middlewares/errorHandler.middleware';
 import { notFoundMiddleware } from './middlewares/notFound.middleware';
 import { requestLoggerMiddleware } from './middlewares/requestLogger.middleware';
 import { authRouter } from './routes/auth.routes';
+import { categoriesRouter } from './routes/categories.routes';
+import { expensesRouter } from './routes/expenses.routes';
 import { familiesRouter } from './routes/families.routes';
 import { healthRouter } from './routes/health.routes';
 import { usersRouter } from './routes/users.routes';
@@ -39,6 +41,8 @@ app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/users', usersRouter);
 app.use('/api/v1/families', familiesRouter);
+app.use('/api/v1/categories', categoriesRouter);
+app.use('/api/v1/expenses', expensesRouter);
 
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);

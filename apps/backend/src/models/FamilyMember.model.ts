@@ -3,7 +3,7 @@ import { Schema, model } from 'mongoose';
 
 const familyMemberSchema = new Schema(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     familyId: { type: Schema.Types.ObjectId, ref: 'Family', required: true, index: true },
     role: { type: String, enum: FAMILY_ROLES, required: true, default: 'member' },
     status: { type: String, enum: FAMILY_MEMBER_STATUSES, required: true, default: 'active' },

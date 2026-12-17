@@ -9,9 +9,9 @@ import { View } from 'react-native';
 import type { Theme } from '@react-navigation/native';
 import { AddExpenseScreen } from '../screens/AddExpenseScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { TransactionsNavigator } from './TransactionsNavigator';
 import { ProfileNavigator } from './ProfileNavigator';
 import { ReportsScreen } from '../screens/ReportsScreen';
-import { TransactionsScreen } from '../screens/TransactionsScreen';
 import { appColors, appTheme, componentSizes, radii, shadows, spacing } from '../theme/theme';
 import type { MainTabParamList } from './types';
 
@@ -77,7 +77,7 @@ export function MainTabNavigator() {
       <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: t('app.home') }} />
       <Tab.Screen
         name="Transactions"
-        component={TransactionsScreen}
+        component={TransactionsNavigator}
         options={{ tabBarLabel: t('app.historyLabel') }}
       />
       <Tab.Screen

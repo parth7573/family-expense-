@@ -1,0 +1,495 @@
+import type { Request, RequestHandler } from 'express';
+import { Types, type ClientSession } from 'mongoose';
+import type { PaymentMethod } from '@family-expense-manager/shared';
+import { AuditLogModel } from '../models/AuditLog.model';
+import { ExpenseCategoryModel } from '../models/ExpenseCategory.model';
+import { ExpenseModel } from '../models/Expense.model';
+import { FamilyMemberModel } from '../models/FamilyMember.model';
+import { UserModel } from '../models/User.model';
+import { AppError } from '../utils/AppError';
+import { asyncHandler } from '../utils/asyncHandler';
+import { sendSuccess } from '../utils/apiResponse';
+import { runAtomic } from '../utils/mongoTransaction';
+import { getIstDayRange } from '../utils/istDateRange';
+import { listExpensesQuerySchema } from '../validators/expense.validators';
+
+const POPULATE_EXPENSES = [
+  { path: 'categoryId', select: 'name iconKey colorKey isSystem isActive' },
+  { path: 'paidBy', select: 'displayName profileImage' },
+  { path: 'createdBy', select: 'displayName profileImage' },
+];
+
+export const createExpense: RequestHandler = asyncHandler(async (request, response) => {
+  const user = requireUser(request);
+  const familyId = requireFamilyId(request);
+  const input = request.body as {
+    title?: string;
+    amountPaise: number;
+    categoryId: string;
+    paidBy?: string;
+    paymentMethod: PaymentMethod;
+    expenseDate: string;
+    description?: string;
+    notes?: string;
+    receipt?: { url: string; publicId: string };
+  };
+
+  const category = await findAvailableCategory(input.categoryId, familyId);
+  const paidById = input.paidBy ?? idOf(user._id);
+  const paidByMember = await FamilyMemberModel.findOne({
+    familyId,
+    userId: paidById,
+    status: 'active',
+  });
+  if (!paidByMember) throw new AppError('Choose an active member of this family.', 400);
+
+  const paidByUser =
+    paidById === idOf(user._id) ? user : await UserModel.findOne({ _id: paidById, isActive: true });
+  if (!paidByUser) throw new AppError('The selected family member is not available.', 400);
+
+  const expenseId = new Types.ObjectId();
+  const auditId = new Types.ObjectId();
+  const expenseDate = new Date(input.expenseDate);
+  const expenseValues = {
+    _id: expenseId,
+    familyId,
+    createdBy: user._id,
+    paidBy: paidById,
+    title: input.title?.trim() || category.name,
+    amountPaise: input.amountPaise,
+    categoryId: input.categoryId,
+    paymentMethod: input.paymentMethod,
+    expenseDate,
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.notes ? { notes: input.notes } : {}),
+    ...(input.receipt ? { receipt: input.receipt } : {}),
+    isDeleted: false,
+  };
+  const created = await runAtomic(
+    async (session) => {
+      const options = session ? { session } : {};
+      const [expense] = await ExpenseModel.create([expenseValues], options);
+      const after = serializeExpense(expense, {
+        category,
+        createdBy: user,
+        paidBy: paidByUser,
+      });
+      await AuditLogModel.create(
+        [
+          {
+            _id: auditId,
+            familyId,
+            userId: user._id,
+            action: 'expense_created',
+            entityType: 'Expense',
+            entityId: expenseId,
+            after: auditSnapshot(after),
+          },
+        ],
+        options,
+      );
+      return expense;
+    },
+    async () => {
+      await AuditLogModel.deleteOne({ _id: auditId });
+      await ExpenseModel.deleteOne({ _id: expenseId, familyId });
+    },
+  );
+
+  return sendSuccess(
+    response,
+    'Expense added.',
+    {
+      expense: serializeExpense(created, {
+        category,
+        createdBy: user,
+        paidBy: paidByUser,
+      }),
+    },
+    201,
+  );
+});
+
+export const listExpenses: RequestHandler = asyncHandler(async (request, response) => {
+  const familyId = requireFamilyId(request);
+  const query = listExpensesQuerySchema.parse(request.query);
+
+  const filter: Record<string, unknown> = {
+    familyId,
+    isDeleted: false,
+  };
+  if (query.search) filter.title = { $regex: escapeRegex(query.search), $options: 'i' };
+  if (query.memberId) filter.paidBy = query.memberId;
+  if (query.categoryId) filter.categoryId = query.categoryId;
+  if (query.paymentMethod) filter.paymentMethod = query.paymentMethod;
+  if (query.minAmountPaise !== undefined || query.maxAmountPaise !== undefined) {
+    filter.amountPaise = {
+      ...(query.minAmountPaise !== undefined ? { $gte: query.minAmountPaise } : {}),
+      ...(query.maxAmountPaise !== undefined ? { $lte: query.maxAmountPaise } : {}),
+    };
+  }
+  if (query.dateFrom || query.dateTo) {
+    filter.expenseDate = {
+      ...(query.dateFrom ? { $gte: getIstDayRange(query.dateFrom).start } : {}),
+      ...(query.dateTo ? { $lt: getIstDayRange(query.dateTo).end } : {}),
+    };
+  }
+
+  const [expenses, total] = await Promise.all([
+    ExpenseModel.find(filter)
+      .populate(POPULATE_EXPENSES)
+      .sort({ expenseDate: -1, createdAt: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit),
+    ExpenseModel.countDocuments(filter),
+  ]);
+  const totalPages = Math.ceil(total / query.limit);
+
+  return sendSuccess(response, 'Expenses loaded.', {
+    expenses: expenses.map((expense) => serializeExpense(expense)),
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages,
+      hasNextPage: query.page < totalPages,
+      hasPreviousPage: query.page > 1 && total > 0,
+    },
+  });
+});
+
+export const getExpense: RequestHandler = asyncHandler(async (request, response) => {
+  const familyId = requireFamilyId(request);
+  const expense = await ExpenseModel.findOne({
+    _id: request.params.id,
+    familyId,
+    isDeleted: false,
+  }).populate(POPULATE_EXPENSES);
+  if (!expense) throw new AppError('Expense not found.', 404);
+
+  return sendSuccess(response, 'Expense loaded.', { expense: serializeExpense(expense) });
+});
+
+export const updateExpense: RequestHandler = asyncHandler(async (request, response) => {
+  const user = requireUser(request);
+  const familyId = requireFamilyId(request);
+  const expense = await ExpenseModel.findOne({
+    _id: request.params.id,
+    familyId,
+    isDeleted: false,
+  });
+  if (!expense) throw new AppError('Expense not found.', 404);
+  assertCanManageExpense(request, expense);
+
+  const input = request.body as {
+    title?: string;
+    amountPaise?: number;
+    categoryId?: string;
+    paidBy?: string;
+    paymentMethod?: string;
+    expenseDate?: string;
+    description?: string;
+    notes?: string;
+    receipt?: { url: string; publicId: string } | null;
+  };
+  const before = toPlain(expense);
+  const existingCategoryId = idOf(before.categoryId);
+  let category: unknown;
+  if (input.categoryId && input.categoryId !== existingCategoryId) {
+    category = await findAvailableCategory(input.categoryId, familyId);
+  } else if (input.title?.trim() === '') {
+    category = await ExpenseCategoryModel.findOne({
+      _id: existingCategoryId,
+      isDeleted: { $ne: true },
+      $or: [{ isSystem: true }, { familyId }],
+    });
+    if (!category) throw new AppError('Choose an active category from this family.', 400);
+  }
+  const paidById = input.paidBy ?? idOf(before.paidBy);
+
+  let paidByUser: unknown;
+  if (input.paidBy) {
+    const paidByMember = await FamilyMemberModel.findOne({
+      familyId,
+      userId: paidById,
+      status: 'active',
+    });
+    if (!paidByMember) throw new AppError('Choose an active member of this family.', 400);
+    paidByUser =
+      paidById === idOf(user._id)
+        ? user
+        : await UserModel.findOne({ _id: paidById, isActive: true });
+    if (!paidByUser) throw new AppError('The selected family member is not available.', 400);
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (input.title !== undefined) {
+    const categoryName = toPlain(category).name;
+    updates.title =
+      input.title.trim() || (typeof categoryName === 'string' ? categoryName : before.title);
+  }
+  if (input.amountPaise !== undefined) updates.amountPaise = input.amountPaise;
+  if (input.categoryId !== undefined) updates.categoryId = input.categoryId;
+  if (input.paidBy !== undefined) updates.paidBy = input.paidBy;
+  if (input.paymentMethod !== undefined) updates.paymentMethod = input.paymentMethod;
+  if (input.expenseDate !== undefined) updates.expenseDate = new Date(input.expenseDate);
+  if (input.description !== undefined) updates.description = input.description;
+  if (input.notes !== undefined) updates.notes = input.notes;
+  if (Object.hasOwn(input, 'receipt')) updates.receipt = input.receipt;
+
+  const auditId = new Types.ObjectId();
+  const beforeSnapshot = expenseSnapshot(before);
+  const updated = await runAtomic(
+    async (session) => {
+      const after = await findAndUpdateExpense(request.params.id, familyId, updates, session);
+      if (!after) throw new AppError('Expense not found.', 404);
+      await AuditLogModel.create(
+        [
+          {
+            _id: auditId,
+            familyId,
+            userId: user._id,
+            action: 'expense_updated',
+            entityType: 'Expense',
+            entityId: after._id,
+            before: beforeSnapshot,
+            after: expenseSnapshot(toPlain(after)),
+          },
+        ],
+        session ? { session } : {},
+      );
+      return after;
+    },
+    async () => {
+      await AuditLogModel.deleteOne({ _id: auditId });
+      const restore = restorableExpenseFields(before);
+      const fields = Object.entries(restore);
+      const restoreSet = Object.fromEntries(fields.filter(([, value]) => value !== undefined));
+      const restoreUnset = Object.fromEntries(
+        fields.filter(([, value]) => value === undefined).map(([field]) => [field, 1]),
+      );
+      await ExpenseModel.updateOne(
+        { _id: request.params.id, familyId },
+        { $set: restoreSet, $unset: restoreUnset },
+      );
+    },
+  );
+
+  return sendSuccess(response, 'Expense updated.', {
+    expense: serializeExpense(updated, {
+      ...(category ? { category } : {}),
+      ...(paidByUser ? { paidBy: paidByUser } : {}),
+    }),
+  });
+});
+
+export const deleteExpense: RequestHandler = asyncHandler(async (request, response) => {
+  const user = requireUser(request);
+  const familyId = requireFamilyId(request);
+  const expense = await ExpenseModel.findOne({
+    _id: request.params.id,
+    familyId,
+    isDeleted: false,
+  });
+  if (!expense) throw new AppError('Expense not found.', 404);
+  assertCanManageExpense(request, expense);
+
+  const before = toPlain(expense);
+  const deletedAt = new Date();
+  const auditId = new Types.ObjectId();
+  const deletedBy = idOf(user._id);
+  await runAtomic(
+    async (session) => {
+      const options = session ? { session } : {};
+      const result = await ExpenseModel.updateOne(
+        { _id: request.params.id, familyId, isDeleted: false },
+        { $set: { isDeleted: true, deletedAt, deletedBy: user._id } },
+        options,
+      );
+      if (result.matchedCount === 0) throw new AppError('Expense not found.', 404);
+      await AuditLogModel.create(
+        [
+          {
+            _id: auditId,
+            familyId,
+            userId: user._id,
+            action: 'expense_deleted',
+            entityType: 'Expense',
+            entityId: expense._id,
+            before: expenseSnapshot(before),
+            after: { ...expenseSnapshot(before), isDeleted: true, deletedAt, deletedBy },
+          },
+        ],
+        options,
+      );
+    },
+    async () => {
+      await AuditLogModel.deleteOne({ _id: auditId });
+      await ExpenseModel.updateOne(
+        { _id: request.params.id, familyId },
+        { $set: { isDeleted: false }, $unset: { deletedAt: 1, deletedBy: 1 } },
+      );
+    },
+  );
+
+  return sendSuccess(response, 'Expense deleted.', {
+    expenseId: request.params.id,
+    isDeleted: true,
+  });
+});
+
+async function findAvailableCategory(categoryId: string, familyId: Types.ObjectId) {
+  const category = await ExpenseCategoryModel.findOne({
+    _id: categoryId,
+    isDeleted: { $ne: true },
+    isActive: true,
+    $or: [{ isSystem: true }, { familyId }],
+  });
+  if (!category) throw new AppError('Choose an active category from this family.', 400);
+  return category;
+}
+
+async function findAndUpdateExpense(
+  expenseId: string,
+  familyId: Types.ObjectId,
+  updates: Record<string, unknown>,
+  session?: ClientSession,
+) {
+  return ExpenseModel.findOneAndUpdate(
+    { _id: expenseId, familyId, isDeleted: false },
+    { $set: updates },
+    { new: true, runValidators: true, ...(session ? { session } : {}) },
+  ).populate(POPULATE_EXPENSES);
+}
+
+function assertCanManageExpense(request: Request, expense: unknown): void {
+  if (request.familyRole === 'admin') return;
+  const creatorId = idOf(toPlain(expense).createdBy);
+  if (creatorId !== idOf(request.user?._id)) {
+    throw new AppError('You can only change expenses you added.', 403);
+  }
+}
+
+function requireUser(request: Request) {
+  if (!request.user) throw new AppError('Please log in to continue.', 401);
+  return request.user;
+}
+
+function requireFamilyId(request: Request): Types.ObjectId {
+  if (!request.familyId) throw new AppError('Join a family to continue.', 403);
+  return request.familyId;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function toPlain(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return {};
+  const candidate = value as { toObject?: () => unknown };
+  const plain = typeof candidate.toObject === 'function' ? candidate.toObject() : value;
+  if (typeof plain !== 'object' || plain === null) return {};
+  return plain as Record<string, unknown>;
+}
+
+function idOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Types.ObjectId) return value.toHexString();
+  const record = toPlain(value);
+  if (record._id !== undefined) return idOf(record._id);
+  return '';
+}
+
+function serializeExpense(
+  value: unknown,
+  overrides: { category?: unknown; paidBy?: unknown; createdBy?: unknown } = {},
+) {
+  const expense = toPlain(value);
+  const categoryValue = overrides.category ?? expense.categoryId;
+  const category = toPlain(categoryValue);
+  const paidByValue = overrides.paidBy ?? expense.paidBy;
+  const createdByValue = overrides.createdBy ?? expense.createdBy;
+
+  return {
+    id: idOf(expense._id),
+    familyId: idOf(expense.familyId),
+    createdBy: serializeUser(createdByValue),
+    paidBy: serializeUser(paidByValue),
+    title: expense.title,
+    amountPaise: expense.amountPaise,
+    categoryId: idOf(expense.categoryId),
+    category: category.name
+      ? {
+          id: idOf(categoryValue),
+          name: category.name,
+          iconKey: category.iconKey,
+          colorKey: category.colorKey,
+          isSystem: category.isSystem,
+          isActive: category.isActive,
+        }
+      : null,
+    description: expense.description ?? null,
+    paymentMethod: expense.paymentMethod,
+    expenseDate: asIsoString(expense.expenseDate),
+    receipt: expense.receipt ?? null,
+    notes: expense.notes ?? null,
+    isDeleted: expense.isDeleted,
+    deletedAt: expense.deletedAt ? asIsoString(expense.deletedAt) : null,
+    deletedBy: expense.deletedBy ? idOf(expense.deletedBy) : null,
+    createdAt: expense.createdAt ? asIsoString(expense.createdAt) : null,
+    updatedAt: expense.updatedAt ? asIsoString(expense.updatedAt) : null,
+  };
+}
+
+function serializeUser(value: unknown) {
+  const user = toPlain(value);
+  return {
+    id: idOf(value),
+    name: typeof user.displayName === 'string' ? user.displayName : '',
+    profileImage: typeof user.profileImage === 'string' ? user.profileImage : null,
+  };
+}
+
+function expenseSnapshot(value: unknown) {
+  const expense = toPlain(value);
+  return {
+    title: expense.title,
+    amountPaise: expense.amountPaise,
+    categoryId: idOf(expense.categoryId),
+    paidBy: idOf(expense.paidBy),
+    paymentMethod: expense.paymentMethod,
+    expenseDate: expense.expenseDate,
+    description: expense.description ?? null,
+    notes: expense.notes ?? null,
+    receipt: expense.receipt ?? null,
+    isDeleted: expense.isDeleted,
+  };
+}
+
+function auditSnapshot(payload: ReturnType<typeof serializeExpense>) {
+  return {
+    ...payload,
+    category: payload.category?.id ?? null,
+    createdBy: payload.createdBy.id,
+    paidBy: payload.paidBy.id,
+  };
+}
+
+function restorableExpenseFields(expense: Record<string, unknown>) {
+  return {
+    title: expense.title,
+    amountPaise: expense.amountPaise,
+    categoryId: expense.categoryId,
+    paidBy: expense.paidBy,
+    paymentMethod: expense.paymentMethod,
+    expenseDate: expense.expenseDate,
+    description: expense.description,
+    notes: expense.notes,
+    receipt: expense.receipt,
+  };
+}
+
+function asIsoString(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return new Date(String(value)).toISOString();
+}

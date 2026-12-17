@@ -14,6 +14,32 @@ export const PAYMENT_METHODS = [
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+export const CATEGORY_COLOR_KEYS = ['lavender', 'peach', 'mint', 'sky', 'butter', 'rose'] as const;
+export type CategoryColorKey = (typeof CATEGORY_COLOR_KEYS)[number];
+
+export const CATEGORY_ICON_KEYS = [
+  'cart-outline',
+  'flash-outline',
+  'water-outline',
+  'wifi',
+  'home-outline',
+  'medical-bag',
+  'school-outline',
+  'shopping-outline',
+  'bus',
+  'gas-station-outline',
+  'movie-open-outline',
+  'food-outline',
+  'home-city-outline',
+  'dots-horizontal-circle-outline',
+  'tag-outline',
+  'star-outline',
+  'heart-outline',
+  'gift-outline',
+  'cash',
+] as const;
+export type CategoryIconKey = (typeof CATEGORY_ICON_KEYS)[number];
+
 export const FAMILY_DOCUMENT_TYPES = [
   'electricity_bill',
   'water_bill',
@@ -44,6 +70,38 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   'Other',
 ] as const;
 export type DefaultExpenseCategory = (typeof DEFAULT_EXPENSE_CATEGORIES)[number];
+
+export const DEFAULT_EXPENSE_CATEGORY_DETAILS: Record<
+  DefaultExpenseCategory,
+  {
+    translationKey: string;
+    iconKey: CategoryIconKey;
+    colorKey: CategoryColorKey;
+  }
+> = {
+  Grocery: { translationKey: 'grocery', iconKey: 'cart-outline', colorKey: 'mint' },
+  Electricity: { translationKey: 'electricity', iconKey: 'flash-outline', colorKey: 'butter' },
+  'Water Bill': { translationKey: 'waterBill', iconKey: 'water-outline', colorKey: 'sky' },
+  'Internet and Wi-Fi': { translationKey: 'internet', iconKey: 'wifi', colorKey: 'lavender' },
+  Rent: { translationKey: 'rent', iconKey: 'home-outline', colorKey: 'peach' },
+  Medical: { translationKey: 'medical', iconKey: 'medical-bag', colorKey: 'rose' },
+  Education: { translationKey: 'education', iconKey: 'school-outline', colorKey: 'sky' },
+  Shopping: { translationKey: 'shopping', iconKey: 'shopping-outline', colorKey: 'lavender' },
+  Transportation: { translationKey: 'transportation', iconKey: 'bus', colorKey: 'mint' },
+  Fuel: { translationKey: 'fuel', iconKey: 'gas-station-outline', colorKey: 'butter' },
+  Entertainment: {
+    translationKey: 'entertainment',
+    iconKey: 'movie-open-outline',
+    colorKey: 'rose',
+  },
+  Food: { translationKey: 'food', iconKey: 'food-outline', colorKey: 'peach' },
+  Household: { translationKey: 'household', iconKey: 'home-city-outline', colorKey: 'lavender' },
+  Other: {
+    translationKey: 'other',
+    iconKey: 'dots-horizontal-circle-outline',
+    colorKey: 'butter',
+  },
+};
 
 export interface ApiSuccessResponse<T> {
   success: true;
