@@ -241,7 +241,6 @@ export function ProfileScreen({ navigation }: Props) {
         subtitleNumberOfLines={1}
         subtitleEllipsizeMode="middle"
         accessoryPosition="leading"
-        showAccent={false}
         accessory={
           user ? (
             <View style={styles.headerAvatarSlot}>

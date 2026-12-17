@@ -39,6 +39,7 @@ const expenseSchema = new Schema(
 );
 
 expenseSchema.index({ familyId: 1, expenseDate: -1 });
+expenseSchema.index({ familyId: 1, isDeleted: 1, expenseDate: -1, createdAt: -1 });
 expenseSchema.index({ familyId: 1, categoryId: 1 });
 expenseSchema.index({ familyId: 1, paidBy: 1, expenseDate: -1 });
 expenseSchema.index({ familyId: 1, createdBy: 1, expenseDate: -1 });

@@ -23,7 +23,14 @@ export type MainTabParamList = {
 };
 
 export type ExpenseStackParamList = {
-  Transactions: undefined;
+  Transactions:
+    | {
+        categoryId?: string;
+        memberId?: string;
+        month?: number;
+        year?: number;
+      }
+    | undefined;
   ExpenseDetail: { expenseId: string };
   EditExpense: { expenseId: string };
 };

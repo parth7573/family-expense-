@@ -8,12 +8,17 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['**/*.cjs'],
+    files: ['**/*.cjs', 'apps/mobile/metro.config.js'],
     languageOptions: {
       globals: {
         module: 'readonly',
         process: 'readonly',
+        require: 'readonly',
+        __dirname: 'readonly',
       },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   {

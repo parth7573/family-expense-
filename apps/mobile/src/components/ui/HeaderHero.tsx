@@ -16,7 +16,6 @@ interface HeaderHeroProps extends PropsWithChildren {
   accessory?: ReactNode;
   accessoryPosition?: 'leading' | 'trailing';
   meta?: ReactNode;
-  showAccent?: boolean;
 }
 
 export function HeaderHero({
@@ -30,7 +29,6 @@ export function HeaderHero({
   accessory,
   accessoryPosition = 'trailing',
   meta,
-  showAccent = true,
   children,
 }: HeaderHeroProps) {
   return (
@@ -50,7 +48,6 @@ export function HeaderHero({
       <View style={styles.heroContent}>
         {accessoryPosition === 'leading' ? accessory : null}
         <View style={styles.titleArea}>
-          {showAccent ? <View style={styles.accentDot} /> : null}
           <Text variant="headlineLarge" style={styles.title}>
             {title}
           </Text>
@@ -88,20 +85,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.lg,
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
   },
   titleArea: { flex: 1, gap: spacing.sm },
-  accentDot: {
-    width: spacing.sm,
-    height: spacing.sm,
-    borderRadius: radii.large,
-    backgroundColor: appColors.accent,
-  },
   title: {
     color: appColors.surface,
-    fontSize: typography.hero,
-    lineHeight: typography.hero + spacing.sm,
+    fontSize: typography.heading,
+    lineHeight: typography.heading + spacing.sm,
     fontWeight: '700',
   },
   subtitle: {

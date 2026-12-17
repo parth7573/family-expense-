@@ -6,6 +6,12 @@ export interface DateRange {
   end: Date;
 }
 
+export interface IstDateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
 export function getIstDayRange(date: Date | string): DateRange {
   const { year, month, day } = getIstDateParts(date);
   const start = istMidnightUtc(year, month, day);
@@ -23,7 +29,7 @@ export function getIstMonthRange(year: number, month: number): DateRange {
   return { start, end: istMidnightUtc(nextYear, nextMonth, 1) };
 }
 
-function getIstDateParts(date: Date | string): { year: number; month: number; day: number } {
+export function getIstDateParts(date: Date | string): IstDateParts {
   if (typeof date === 'string') {
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     if (dateOnly) {

@@ -4,29 +4,32 @@ import { Text, TextInput } from 'react-native-paper';
 import { appColors, componentSizes, radii, spacing, typography } from '../../theme/theme';
 
 type PaperTextInputProps = Omit<ComponentProps<typeof TextInput>, 'label' | 'mode'> & {
-  label: string;
+  label?: string;
   errorText?: string;
 };
 
 export function AppTextInput({
   label,
   errorText,
+  accessibilityLabel,
   style,
   outlineStyle,
   ...props
 }: PaperTextInputProps) {
   return (
     <View style={styles.container}>
-      <Text variant="labelLarge" style={styles.label}>
-        {label}
-      </Text>
+      {label ? (
+        <Text variant="labelLarge" style={styles.label}>
+          {label}
+        </Text>
+      ) : null}
       <TextInput
         {...props}
         mode="outlined"
         style={[styles.input, style]}
         outlineStyle={[styles.outline, outlineStyle]}
         error={Boolean(errorText) || props.error}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
       />
       {errorText ? (
         <Text variant="bodyMedium" style={styles.error}>

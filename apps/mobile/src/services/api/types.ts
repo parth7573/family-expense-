@@ -93,6 +93,76 @@ export interface ExpenseListResponse {
   pagination: ExpensePagination;
 }
 
+export interface DashboardCategoryTotal {
+  categoryId: string;
+  name: string;
+  translationKey: string | null;
+  icon: CategoryIconKey;
+  color: CategoryColorKey;
+  totalPaise: number;
+  count: number;
+  percent: number;
+}
+
+export interface DashboardMemberTotal {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  totalPaise: number;
+  count: number;
+  percent: number;
+}
+
+export interface DashboardAddedByCount {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  addedByCount: number;
+}
+
+export interface DashboardRecentExpense {
+  id: string;
+  title: string;
+  amountPaise: number;
+  expenseDate: string;
+  category: {
+    id: string;
+    name: string;
+    translationKey: string | null;
+    icon: CategoryIconKey;
+    color: CategoryColorKey;
+  } | null;
+  paidBy: { id: string; name: string; avatar: string | null };
+}
+
+export interface DashboardDailyTotal {
+  date: string;
+  totalPaise: number;
+}
+
+export interface DashboardSummary {
+  totalAllTimePaise: number;
+  monthTotalPaise: number;
+  todayTotalPaise: number;
+  monthTransactionCount: number;
+  allTimeTransactionCount: number;
+  previousMonthTotalPaise: number;
+  percentChange: number | null;
+  month: number;
+  year: number;
+  recent: DashboardRecentExpense[];
+  byCategory: DashboardCategoryTotal[];
+  byMember: DashboardMemberTotal[];
+  addedByCount: DashboardAddedByCount[];
+  dailyTotals: DashboardDailyTotal[];
+}
+
+export interface MonthlyTrendPoint {
+  month: number;
+  year: number;
+  totalPaise: number;
+}
+
 export interface CreateCategoryInput {
   name: string;
   iconKey: CategoryIconKey;

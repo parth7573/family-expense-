@@ -2,6 +2,7 @@ export { AppCard } from './AppCard';
 export { AppTextInput } from './AppTextInput';
 export { Avatar } from './Avatar';
 export { EmptyState } from './EmptyState';
+export { ExpenseRow } from './ExpenseRow';
 export { HeaderHero } from './HeaderHero';
 export { ListRow } from './ListRow';
 export { PrimaryButton, SecondaryButton, TextButton } from './Buttons';

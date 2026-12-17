@@ -8,9 +8,21 @@ import type {
   UpdateExpenseInput,
 } from './types';
 
+const expenseMutationListeners = new Set<() => void>();
+
+export function subscribeToExpenseMutations(listener: () => void): () => void {
+  expenseMutationListeners.add(listener);
+  return () => expenseMutationListeners.delete(listener);
+}
+
+function notifyExpenseMutation(): void {
+  expenseMutationListeners.forEach((listener) => listener());
+}
+
 export async function createExpense(input: CreateExpenseInput): Promise<Expense> {
   const response = await apiClient.post<ApiResponse<{ expense: Expense }>>('/expenses', input);
   if (!response.data.success) throw new Error(response.data.message);
+  notifyExpenseMutation();
   return response.data.data.expense;
 }
 
@@ -37,6 +49,7 @@ export async function updateExpense(
     input,
   );
   if (!response.data.success) throw new Error(response.data.message);
+  notifyExpenseMutation();
   return response.data.data.expense;
 }
 
@@ -45,4 +58,5 @@ export async function deleteExpense(expenseId: string): Promise<void> {
     `/expenses/${expenseId}`,
   );
   if (!response.data.success) throw new Error(response.data.message);
+  notifyExpenseMutation();
 }

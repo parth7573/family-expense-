@@ -47,6 +47,36 @@ export const typography = {
   heading: 28,
   hero: 32,
   caption: 14,
+  section: 18,
+  amount: 44,
+  categoryLabel: 13,
+  historySubtitle: 13,
+  historyAmount: 18,
+  dashboardStatLabel: 13,
+  dashboardStatValue: 16,
+} as const;
+
+export const dashboardTypeScale = {
+  display: 40,
+  title: 24,
+  subtitle: 18,
+  body: 16,
+  caption: 13,
+} as const;
+
+export const iconSizes = {
+  small: 20,
+  medium: 24,
+  large: 32,
+} as const;
+
+export const dashboardLayout = {
+  chartHeight: 180,
+  monthlyBarWidth: 24,
+  monthlyBarSpacing: 16,
+  dailyBarWidth: 8,
+  dailyBarSpacing: 5,
+  progressHeight: 6,
 } as const;
 
 export const avatarSizes = {
@@ -70,21 +100,44 @@ export const shadows = {
     shadowRadius: 12,
     elevation: 8,
   },
+  footer: {
+    shadowColor: '#14282A',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 8,
+  },
 } as const;
 
 export const componentSizes = {
   buttonHeight: 56,
   buttonRadius: 28,
   touchTarget: 48,
-  categoryCircle: 72,
+  categoryCircle: 56,
   categoryGlyph: 30,
   categoryIcon: 48,
+  historyCategoryCircle: 44,
+  categoryCheck: 20,
+  historyRowHeight: 72,
+  historySearchHeight: 48,
+  divider: 1,
+  searchIcon: 22,
   colorSwatch: 40,
-  categoryLabelHeight: 40,
+  categoryLabelHeight: 36,
   categoryTileHeight: 112,
-  amountInputHeight: 76,
+  amountInputHeight: 64,
+  chartAxisLabelWidth: 44,
+  monthLabelWidth: 220,
+  dashboardStatHeight: 104,
+  dashboardCategoryIcon: 40,
+  dashboardPercentWidth: 40,
+  dashboardMemberRowHeight: 48,
   skeletonRow: 64,
   tab: 11,
+} as const;
+
+export const layout = {
+  bottomSheetMaxHeight: '90%',
 } as const;
 
 export const appTheme: MD3Theme = {
