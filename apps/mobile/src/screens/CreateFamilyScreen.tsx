@@ -1,10 +1,11 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Text, TextInput } from 'react-native-paper';
-import { FormScreen } from '../components/FormScreen';
+import { Text } from 'react-native-paper';
+import { AppTextInput, HeaderHero, PrimaryButton, ScreenContainer } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { createFamily } from '../services/api/families';
+import { appColors } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'CreateFamily'>;
@@ -38,30 +39,36 @@ export function CreateFamilyScreen({ navigation }: Props) {
   };
 
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('family.createTitle')}</Text>
-      <Text variant="bodyLarge">{t('family.createDescription')}</Text>
-      <TextInput
-        mode="outlined"
-        label={t('family.familyName')}
-        value={name}
-        onChangeText={setName}
-        maxLength={100}
-        disabled={submitting}
-      />
-      <TextInput
-        mode="outlined"
-        label={t('profile.profileImage')}
-        value={profileImage}
-        onChangeText={setProfileImage}
-        autoCapitalize="none"
-        keyboardType="url"
-        disabled={submitting}
-      />
-      {error ? <Text style={{ color: '#B3261E' }}>{error}</Text> : null}
-      <Button mode="contained" onPress={submit} loading={submitting} disabled={submitting}>
-        {submitting ? t('family.creating') : t('family.createOption')}
-      </Button>
-    </FormScreen>
+    <ScreenContainer hero>
+      <HeaderHero
+        title={t('family.createTitle')}
+        subtitle={t('family.createDescription')}
+        onBack={() => navigation.goBack()}
+        backLabel={t('common.back')}
+      >
+        <AppTextInput
+          label={t('family.familyName')}
+          value={name}
+          onChangeText={setName}
+          maxLength={100}
+          disabled={submitting}
+        />
+        <AppTextInput
+          label={t('profile.profileImage')}
+          value={profileImage}
+          onChangeText={setProfileImage}
+          autoCapitalize="none"
+          keyboardType="url"
+          disabled={submitting}
+        />
+        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        <PrimaryButton
+          label={submitting ? t('family.creating') : t('family.createOption')}
+          onPress={submit}
+          loading={submitting}
+          disabled={submitting}
+        />
+      </HeaderHero>
+    </ScreenContainer>
   );
 }

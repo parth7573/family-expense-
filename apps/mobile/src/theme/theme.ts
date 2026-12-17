@@ -1,20 +1,140 @@
 import { MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
+export const appColors = {
+  primary: '#1F4A4C',
+  primaryDark: '#1B4143',
+  heroText: '#D5E2E0',
+  accent: '#C8F25D',
+  accentTint: '#EFF8CE',
+  background: '#F5F7F6',
+  surface: '#FFFFFF',
+  text: '#14282A',
+  secondaryText: '#6B7C7D',
+  success: '#3FB97B',
+  danger: '#E5584F',
+  lavender: '#E3D9F7',
+  peach: '#FBE9DA',
+  mint: '#D8F3E3',
+  sky: '#DCEBFA',
+  butter: '#FBF1CC',
+  rose: '#F9DDE3',
+  outline: '#CBD5D3',
+  surfaceVariant: '#E9EFED',
+} as const;
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+  screen: 20,
+} as const;
+
+export const radii = {
+  small: 12,
+  field: 16,
+  card: 20,
+  large: 28,
+  pill: 999,
+} as const;
+
+export const typography = {
+  body: 16,
+  label: 16,
+  title: 20,
+  heading: 28,
+  hero: 32,
+  caption: 14,
+} as const;
+
+export const avatarSizes = {
+  sm: 40,
+  md: 52,
+  lg: 92,
+} as const;
+
+export const shadows = {
+  card: {
+    shadowColor: '#14282A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  tabBar: {
+    shadowColor: '#14282A',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+} as const;
+
+export const componentSizes = {
+  buttonHeight: 56,
+  buttonRadius: 28,
+  tab: 11,
+} as const;
+
 export const appTheme: MD3Theme = {
   ...MD3LightTheme,
-  roundness: 16,
+  roundness: radii.card,
   colors: {
     ...MD3LightTheme.colors,
-    primary: '#006D68',
+    primary: appColors.primary,
     onPrimary: '#FFFFFF',
-    primaryContainer: '#B5F1E9',
-    onPrimaryContainer: '#00201D',
-    secondary: '#526B67',
-    background: '#F5F8F7',
-    surface: '#FFFFFF',
-    surfaceVariant: '#E8EFED',
-    onSurface: '#172321',
-    onSurfaceVariant: '#42514E',
-    outline: '#73817E',
+    primaryContainer: '#DCE8E6',
+    onPrimaryContainer: appColors.primaryDark,
+    secondary: appColors.accent,
+    onSecondary: appColors.text,
+    secondaryContainer: '#EFF8CE',
+    onSecondaryContainer: appColors.text,
+    background: appColors.background,
+    surface: appColors.surface,
+    surfaceVariant: appColors.surfaceVariant,
+    onSurface: appColors.text,
+    onSurfaceVariant: appColors.secondaryText,
+    outline: appColors.outline,
+    error: appColors.danger,
+    onError: '#FFFFFF',
+    errorContainer: '#FBE5E2',
+    onErrorContainer: '#56130F',
+  },
+  fonts: {
+    ...MD3LightTheme.fonts,
+    displayLarge: {
+      ...MD3LightTheme.fonts.displayLarge,
+      fontWeight: '700',
+    },
+    displayMedium: {
+      ...MD3LightTheme.fonts.displayMedium,
+      fontWeight: '700',
+    },
+    headlineLarge: {
+      ...MD3LightTheme.fonts.headlineLarge,
+      fontWeight: '700',
+    },
+    headlineMedium: {
+      ...MD3LightTheme.fonts.headlineMedium,
+      fontWeight: '700',
+    },
+    titleLarge: {
+      ...MD3LightTheme.fonts.titleLarge,
+      fontWeight: '700',
+    },
+    bodyLarge: {
+      ...MD3LightTheme.fonts.bodyLarge,
+      fontSize: 16,
+    },
+    bodyMedium: {
+      ...MD3LightTheme.fonts.bodyMedium,
+      fontSize: 16,
+    },
+    labelLarge: {
+      ...MD3LightTheme.fonts.labelLarge,
+      fontWeight: '700',
+    },
   },
 };

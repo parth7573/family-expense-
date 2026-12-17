@@ -1,11 +1,16 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Text, TextInput } from 'react-native-paper';
-import { FormScreen } from '../components/FormScreen';
+import { Text } from 'react-native-paper';
+import { AppTextInput, HeaderHero, PrimaryButton, ScreenContainer } from '../components/ui';
+import type { AuthStackParamList } from '../navigation/types';
 import { sendPasswordReset } from '../services/api/auth';
+import { appColors } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
-export function ForgotPasswordScreen() {
+type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
+
+export function ForgotPasswordScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -31,24 +36,31 @@ export function ForgotPasswordScreen() {
   };
 
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('auth.forgotTitle')}</Text>
-      <Text variant="bodyLarge">{t('auth.forgotDescription')}</Text>
-      <TextInput
-        mode="outlined"
-        label={t('auth.email')}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        disabled={submitting}
-      />
-      {error ? <Text style={{ color: '#B3261E' }}>{error}</Text> : null}
-      {sent ? <Text>{t('auth.resetEmailSent')}</Text> : null}
-      <Button mode="contained" onPress={submit} loading={submitting} disabled={submitting}>
-        {t('auth.sendResetLink')}
-      </Button>
-    </FormScreen>
+    <ScreenContainer hero>
+      <HeaderHero
+        title={t('auth.forgotTitle')}
+        subtitle={t('auth.forgotDescription')}
+        onBack={() => navigation.goBack()}
+        backLabel={t('common.back')}
+      >
+        <AppTextInput
+          label={t('auth.email')}
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          disabled={submitting}
+        />
+        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        {sent ? <Text style={{ color: appColors.success }}>{t('auth.resetEmailSent')}</Text> : null}
+        <PrimaryButton
+          label={t('auth.sendResetLink')}
+          onPress={submit}
+          loading={submitting}
+          disabled={submitting}
+        />
+      </HeaderHero>
+    </ScreenContainer>
   );
 }

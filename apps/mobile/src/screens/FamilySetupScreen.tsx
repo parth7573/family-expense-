@@ -1,11 +1,19 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import {
+  AppCard,
+  HeaderHero,
+  PrimaryButton,
+  ScreenContainer,
+  SecondaryButton,
+  TextButton,
+} from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
-import { FormScreen } from '../components/FormScreen';
+import { appColors, spacing } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'FamilySetup'>;
@@ -29,39 +37,47 @@ export function FamilySetupScreen({ navigation }: Props) {
   };
 
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('family.setupTitle')}</Text>
-      <Text variant="bodyLarge">{t('family.setupDescription')}</Text>
-      <View style={styles.options}>
-        <Card mode="contained" onPress={() => navigation.navigate('CreateFamily')}>
-          <Card.Content style={styles.card}>
-            <Text variant="titleLarge">{t('family.createOption')}</Text>
-            <Text variant="bodyMedium">{t('family.createOptionDescription')}</Text>
-            <Button mode="contained" onPress={() => navigation.navigate('CreateFamily')}>
-              {t('family.createOption')}
-            </Button>
-          </Card.Content>
-        </Card>
-        <Card mode="contained" onPress={() => navigation.navigate('JoinFamily')}>
-          <Card.Content style={styles.card}>
-            <Text variant="titleLarge">{t('family.joinOption')}</Text>
-            <Text variant="bodyMedium">{t('family.joinOptionDescription')}</Text>
-            <Button mode="outlined" onPress={() => navigation.navigate('JoinFamily')}>
-              {t('family.joinOption')}
-            </Button>
-          </Card.Content>
-        </Card>
-      </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button mode="text" onPress={handleLogout} loading={loggingOut} disabled={loggingOut}>
-        {t('profile.logout')}
-      </Button>
-    </FormScreen>
+    <ScreenContainer hero>
+      <HeaderHero title={t('family.setupTitle')} subtitle={t('family.setupDescription')}>
+        <AppCard>
+          <MaterialCommunityIcons name="home-group" size={32} color={appColors.primary} />
+          <Text variant="titleLarge" style={{ color: appColors.text, fontWeight: '700' }}>
+            {t('family.createOption')}
+          </Text>
+          <Text variant="bodyLarge" style={{ color: appColors.secondaryText }}>
+            {t('family.createOptionDescription')}
+          </Text>
+          <PrimaryButton
+            label={t('family.createOption')}
+            onPress={() => navigation.navigate('CreateFamily')}
+          />
+        </AppCard>
+        <AppCard>
+          <MaterialCommunityIcons
+            name="account-multiple-plus-outline"
+            size={32}
+            color={appColors.primary}
+          />
+          <Text variant="titleLarge" style={{ color: appColors.text, fontWeight: '700' }}>
+            {t('family.joinOption')}
+          </Text>
+          <Text variant="bodyLarge" style={{ color: appColors.secondaryText }}>
+            {t('family.joinOptionDescription')}
+          </Text>
+          <SecondaryButton
+            label={t('family.joinOption')}
+            onPress={() => navigation.navigate('JoinFamily')}
+          />
+        </AppCard>
+        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        <TextButton
+          label={t('profile.logout')}
+          onPress={handleLogout}
+          loading={loggingOut}
+          disabled={loggingOut}
+          style={{ alignSelf: 'center', marginTop: spacing.sm }}
+        />
+      </HeaderHero>
+    </ScreenContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  options: { gap: 14, marginVertical: 8 },
-  card: { gap: 12, paddingVertical: 8 },
-  error: { color: '#B3261E' },
-});

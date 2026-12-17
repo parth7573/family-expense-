@@ -9,10 +9,10 @@ import { View } from 'react-native';
 import type { Theme } from '@react-navigation/native';
 import { AddExpenseScreen } from '../screens/AddExpenseScreen';
 import { HomeScreen } from '../screens/HomeScreen';
-import { ProfileScreen } from '../screens/ProfileScreen';
+import { ProfileNavigator } from './ProfileNavigator';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { TransactionsScreen } from '../screens/TransactionsScreen';
-import { appTheme } from '../theme/theme';
+import { appColors, appTheme, componentSizes, radii, shadows, spacing } from '../theme/theme';
 import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -25,15 +25,17 @@ export function MainTabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }: TabOptionsProps): BottomTabNavigationOptions => ({
         headerShown: false,
-        tabBarActiveTintColor: appTheme.colors.primary,
+        tabBarActiveTintColor: appColors.primary,
         tabBarInactiveTintColor: appTheme.colors.onSurfaceVariant,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: componentSizes.tab, fontWeight: '600' },
+        tabBarItemStyle: { flex: 1, minWidth: 0 },
         tabBarStyle: {
-          height: 68,
-          paddingBottom: 8,
-          paddingTop: 6,
-          backgroundColor: appTheme.colors.surface,
-          borderTopColor: appTheme.colors.surfaceVariant,
+          height: 76,
+          paddingBottom: spacing.sm,
+          paddingTop: spacing.sm,
+          backgroundColor: appColors.surface,
+          borderTopColor: appColors.surfaceVariant,
+          ...shadows.tabBar,
         },
         tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) =>
           route.name === 'AddExpense' ? (
@@ -41,23 +43,34 @@ export function MainTabNavigator() {
               style={{
                 width: 52,
                 height: 52,
-                borderRadius: 26,
-                backgroundColor: appTheme.colors.primary,
+                borderRadius: radii.pill,
+                backgroundColor: appColors.primary,
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginTop: -20,
                 borderWidth: 4,
-                borderColor: appTheme.colors.surface,
+                borderColor: appColors.surface,
               }}
             >
-              <MaterialCommunityIcons name="plus" size={28} color={appTheme.colors.onPrimary} />
+              <MaterialCommunityIcons name="plus" size={28} color={appColors.surface} />
+              {focused ? <View style={styles.centerDot} /> : null}
             </View>
           ) : (
-            <MaterialCommunityIcons
-              name={getTabIcon(route.name, focused)}
-              size={23}
-              color={color}
-            />
+            <View
+              style={{
+                minWidth: 48,
+                minHeight: 48,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MaterialCommunityIcons
+                name={getTabIcon(route.name, focused)}
+                size={23}
+                color={color}
+              />
+              {focused ? <View style={styles.activeDot} /> : null}
+            </View>
           ),
       })}
     >
@@ -65,12 +78,12 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="Transactions"
         component={TransactionsScreen}
-        options={{ tabBarLabel: t('app.transactions') }}
+        options={{ tabBarLabel: t('app.historyLabel') }}
       />
       <Tab.Screen
         name="AddExpense"
         component={AddExpenseScreen}
-        options={{ tabBarLabel: t('app.addExpense') }}
+        options={{ tabBarLabel: t('app.addLabel') }}
       />
       <Tab.Screen
         name="Reports"
@@ -79,12 +92,32 @@ export function MainTabNavigator() {
       />
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
+        component={ProfileNavigator}
         options={{ tabBarLabel: t('app.profile') }}
       />
     </Tab.Navigator>
   );
 }
+
+const styles = {
+  activeDot: {
+    position: 'absolute' as const,
+    bottom: 1,
+    width: spacing.xs + 2,
+    height: spacing.xs + 2,
+    borderRadius: radii.pill,
+    backgroundColor: appColors.accent,
+  },
+  centerDot: {
+    position: 'absolute' as const,
+    bottom: spacing.sm,
+    right: spacing.sm,
+    width: spacing.xs + 2,
+    height: spacing.xs + 2,
+    borderRadius: radii.pill,
+    backgroundColor: appColors.accent,
+  },
+};
 
 function getTabIcon(
   routeName: Exclude<keyof MainTabParamList, 'AddExpense'>,

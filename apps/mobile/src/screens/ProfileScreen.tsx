@@ -1,8 +1,34 @@
 import * as Clipboard from 'expo-clipboard';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import {
+  IconButton,
+  Menu,
+  Modal,
+  Portal,
+  RadioButton,
+  Snackbar,
+  Text,
+  TouchableRipple,
+} from 'react-native-paper';
+import {
+  AppCard,
+  AppTextInput,
+  Avatar,
+  EmptyState,
+  HeaderHero,
+  ListRow,
+  PrimaryButton,
+  RoleBadge,
+  ScreenContainer,
+  SectionTitle,
+  SecondaryButton,
+  TextButton,
+} from '../components/ui';
+import type { ProfileStackParamList } from '../navigation/types';
 import {
   changeMemberRole,
   leaveFamily,
@@ -13,62 +39,57 @@ import {
 import { updateMyProfile } from '../services/api/users';
 import { useAuth } from '../store/AuthContext';
 import i18n from '../i18n';
+import {
+  appColors,
+  avatarSizes,
+  componentSizes,
+  radii,
+  shadows,
+  spacing,
+  typography,
+} from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
+type Props = NativeStackScreenProps<ProfileStackParamList, 'Profile'>;
 type Language = 'en' | 'hi' | 'gu';
 
-export function ProfileScreen() {
+export function ProfileScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const { user, family, refreshProfile, logout, deleteAccount } = useAuth();
-  const [name, setName] = useState(user?.name ?? '');
-  const [phone, setPhone] = useState(user?.phone ?? '');
-  const [profileImage, setProfileImage] = useState(user?.profileImage ?? '');
   const [familyName, setFamilyName] = useState(family?.family.name ?? '');
   const [inviteCode, setInviteCode] = useState(family?.family.inviteCode ?? '');
   const [busy, setBusy] = useState(false);
   const [busyMember, setBusyMember] = useState('');
   const [error, setError] = useState('');
+  const [languageDialogVisible, setLanguageDialogVisible] = useState(false);
+  const [familyNameDialogVisible, setFamilyNameDialogVisible] = useState(false);
+  const [familyMenuVisible, setFamilyMenuVisible] = useState(false);
+  const [memberMenuId, setMemberMenuId] = useState('');
   const isAdmin = family?.role === 'admin';
   const adminCount = family?.members.filter((member) => member.role === 'admin').length ?? 0;
-
-  useEffect(() => {
-    setName(user?.name ?? '');
-    setPhone(user?.phone ?? '');
-    setProfileImage(user?.profileImage ?? '');
-  }, [user?.id, user?.name, user?.phone, user?.profileImage]);
+  const code = inviteCode || family?.family.inviteCode || '';
 
   useEffect(() => {
     setFamilyName(family?.family.name ?? '');
     setInviteCode(family?.family.inviteCode ?? '');
   }, [family?.family.id, family?.family.name, family?.family.inviteCode]);
 
-  const handleSaveProfile = async () => {
-    setError('');
-    if (!name.trim()) return setError(t('errors.required'));
-    setBusy(true);
-    try {
-      await updateMyProfile({
-        name: name.trim(),
-        phone: phone.trim() || null,
-        profileImage: profileImage.trim() || null,
-      });
-      await refreshProfile();
-    } catch (saveError) {
-      setError(friendlyError(saveError, t));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const showError = (actionError: unknown) => setError(friendlyError(actionError, t));
 
   const handleSaveFamily = async () => {
     setError('');
-    if (familyName.trim().length < 2) return setError(t('errors.familyNameShort'));
+    if (familyName.trim().length < 2) {
+      setError(t('errors.familyNameShort'));
+      return;
+    }
+
     setBusy(true);
     try {
       await updateFamily({ name: familyName.trim() });
       await refreshProfile();
+      setFamilyNameDialogVisible(false);
     } catch (saveError) {
-      setError(friendlyError(saveError, t));
+      showError(saveError);
     } finally {
       setBusy(false);
     }
@@ -77,6 +98,7 @@ export function ProfileScreen() {
   const handleLanguageChange = async (value: string) => {
     if (!['en', 'hi', 'gu'].includes(value)) return;
     const language = value as Language;
+    setLanguageDialogVisible(false);
     setError('');
     setBusy(true);
     try {
@@ -84,7 +106,7 @@ export function ProfileScreen() {
       await i18n.changeLanguage(language);
       await refreshProfile();
     } catch (languageError) {
-      setError(friendlyError(languageError, t));
+      showError(languageError);
     } finally {
       setBusy(false);
     }
@@ -97,7 +119,7 @@ export function ProfileScreen() {
       await changeMemberRole(memberId, role);
       await refreshProfile();
     } catch (roleError) {
-      setError(friendlyError(roleError, t));
+      showError(roleError);
     } finally {
       setBusyMember('');
     }
@@ -117,7 +139,7 @@ export function ProfileScreen() {
               await removeMember(memberId);
               await refreshProfile();
             } catch (removeError) {
-              setError(friendlyError(removeError, t));
+              showError(removeError);
             } finally {
               setBusyMember('');
             }
@@ -128,6 +150,7 @@ export function ProfileScreen() {
   };
 
   const confirmRegenerateInvite = () => {
+    setFamilyMenuVisible(false);
     Alert.alert(t('family.regenerateConfirmTitle'), t('family.regenerateConfirmMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
@@ -137,11 +160,10 @@ export function ProfileScreen() {
             setError('');
             setBusy(true);
             try {
-              const nextCode = await regenerateInviteCode();
-              setInviteCode(nextCode);
+              setInviteCode(await regenerateInviteCode());
               await refreshProfile();
             } catch (inviteError) {
-              setError(friendlyError(inviteError, t));
+              showError(inviteError);
             } finally {
               setBusy(false);
             }
@@ -165,7 +187,7 @@ export function ProfileScreen() {
               await leaveFamily();
               await refreshProfile();
             } catch (leaveError) {
-              setError(friendlyError(leaveError, t));
+              showError(leaveError);
             } finally {
               setBusy(false);
             }
@@ -181,7 +203,7 @@ export function ProfileScreen() {
       {
         text: t('profile.logout'),
         onPress: () => {
-          void logout().catch((logoutError: unknown) => setError(friendlyError(logoutError, t)));
+          void logout().catch(showError);
         },
       },
     ]);
@@ -200,7 +222,7 @@ export function ProfileScreen() {
             try {
               await deleteAccount();
             } catch (deleteError) {
-              setError(friendlyError(deleteError, t));
+              showError(deleteError);
             } finally {
               setBusy(false);
             }
@@ -211,170 +233,396 @@ export function ProfileScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text variant="headlineLarge">{t('app.profile')}</Text>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Card>
-        <Card.Content style={styles.section}>
-          <Text variant="titleLarge">{t('profile.account')}</Text>
-          <TextInput
-            mode="outlined"
-            label={t('profile.name')}
-            value={name}
-            onChangeText={setName}
-          />
-          <TextInput
-            mode="outlined"
-            label={t('profile.email')}
-            value={user?.email ?? ''}
-            editable={false}
-          />
-          <TextInput
-            mode="outlined"
-            label={t('profile.phone')}
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-          />
-          <TextInput
-            mode="outlined"
-            label={t('profile.profileImage')}
-            value={profileImage}
-            onChangeText={setProfileImage}
-            autoCapitalize="none"
-            keyboardType="url"
-          />
-          <Button mode="contained" onPress={handleSaveProfile} loading={busy} disabled={busy}>
-            {t('profile.saveProfile')}
-          </Button>
-          <Text variant="titleMedium">{t('common.language')}</Text>
-          <SegmentedButtons
-            value={user?.language ?? 'en'}
-            onValueChange={(value) => void handleLanguageChange(value)}
-            buttons={[
-              { value: 'en', label: t('common.english') },
-              { value: 'hi', label: t('common.hindi') },
-              { value: 'gu', label: t('common.gujarati') },
-            ]}
-          />
-        </Card.Content>
-      </Card>
-
-      {family ? (
-        <Card>
-          <Card.Content style={styles.section}>
-            <Text variant="titleLarge">{t('profile.family')}</Text>
-            {isAdmin ? (
-              <>
-                <TextInput
-                  mode="outlined"
-                  label={t('profile.familyName')}
-                  value={familyName}
-                  onChangeText={setFamilyName}
-                />
-                <Button mode="outlined" onPress={handleSaveFamily} loading={busy} disabled={busy}>
-                  {t('family.saveFamily')}
-                </Button>
-              </>
-            ) : (
-              <Text variant="bodyLarge">{family.family.name}</Text>
-            )}
-            <Text variant="bodyMedium">
-              {family.role === 'admin' ? t('family.admin') : t('family.member')}
-            </Text>
-
-            {isAdmin ? (
-              <>
-                <Text variant="titleMedium">{t('family.inviteCode')}</Text>
-                <Text variant="headlineMedium" style={styles.code}>
-                  {inviteCode || family.family.inviteCode}
-                </Text>
-                <View style={styles.actions}>
-                  <Button
-                    mode="outlined"
-                    onPress={() => {
-                      void Clipboard.setStringAsync(inviteCode || family.family.inviteCode || '');
-                    }}
-                  >
-                    {t('family.copyCode')}
-                  </Button>
-                  <Button mode="text" onPress={confirmRegenerateInvite} disabled={busy}>
-                    {t('family.regenerateCode')}
-                  </Button>
-                </View>
-              </>
-            ) : null}
-
-            <Text variant="titleMedium">{t('family.familyMembers')}</Text>
-            {family.members.map((member) => (
-              <View key={member.memberId} style={styles.member}>
-                <View style={styles.memberInfo}>
-                  <Text variant="titleMedium">{member.name}</Text>
-                  <Text variant="bodySmall">
-                    {member.role === 'admin' ? t('family.admin') : t('family.member')}
-                  </Text>
-                </View>
-                {isAdmin && member.userId !== user?.id ? (
-                  <View style={styles.memberActions}>
-                    <Button
-                      compact
-                      mode="text"
-                      loading={busyMember === member.memberId}
-                      disabled={Boolean(busyMember) || (member.role === 'admin' && adminCount <= 1)}
-                      onPress={() =>
-                        void handleMemberRole(
-                          member.memberId,
-                          member.role === 'admin' ? 'member' : 'admin',
-                        )
-                      }
-                    >
-                      {member.role === 'admin' ? t('family.roleMember') : t('family.roleAdmin')}
-                    </Button>
-                    <Button
-                      compact
-                      mode="text"
-                      textColor="#B3261E"
-                      disabled={Boolean(busyMember)}
-                      onPress={() => confirmRemoveMember(member.memberId)}
-                    >
-                      {t('family.removeMember')}
-                    </Button>
-                  </View>
-                ) : null}
+    <ScreenContainer hero>
+      <HeaderHero
+        title={user?.name ?? t('app.profile')}
+        subtitle={user?.email ?? ''}
+        subtitleStyle={styles.headerEmail}
+        subtitleNumberOfLines={1}
+        subtitleEllipsizeMode="middle"
+        accessoryPosition="leading"
+        showAccent={false}
+        accessory={
+          user ? (
+            <View style={styles.headerAvatarSlot}>
+              <View style={styles.headerAvatarScale}>
+                <Avatar name={user.name} imageUri={user.profileImage} size="md" tint="mint" />
               </View>
-            ))}
-            <Button mode="outlined" onPress={confirmLeave} disabled={busy}>
-              {t('family.leaveFamily')}
-            </Button>
-          </Card.Content>
-        </Card>
-      ) : null}
+            </View>
+          ) : null
+        }
+      >
+        {family ? (
+          <AppCard>
+            <View style={styles.familyHeading}>
+              <View style={styles.familyHeadingCopy}>
+                <Text variant="headlineMedium" style={styles.familyTitle}>
+                  {family.family.name}
+                </Text>
+                <Text variant="bodyMedium" style={styles.memberCount}>
+                  {t('family.memberCount', { count: family.members.length })}
+                </Text>
+              </View>
+              {isAdmin ? (
+                <Menu
+                  visible={familyMenuVisible}
+                  onDismiss={() => setFamilyMenuVisible(false)}
+                  anchor={
+                    <IconButton
+                      icon="dots-horizontal"
+                      size={24}
+                      accessibilityLabel={t('family.manageInvite')}
+                      onPress={() => setFamilyMenuVisible(true)}
+                      disabled={busy}
+                    />
+                  }
+                >
+                  <Menu.Item
+                    leadingIcon="pencil-outline"
+                    title={t('family.editName')}
+                    onPress={() => {
+                      setFamilyMenuVisible(false);
+                      setFamilyName(family.family.name);
+                      setFamilyNameDialogVisible(true);
+                    }}
+                  />
+                  <Menu.Item
+                    leadingIcon="refresh"
+                    title={t('family.regenerateCode')}
+                    onPress={confirmRegenerateInvite}
+                  />
+                </Menu>
+              ) : null}
+            </View>
+            {family.members.length === 0 ? (
+              <EmptyState title={t('family.noMembers')} />
+            ) : (
+              family.members.map((member, index) => {
+                const canManage = Boolean(isAdmin && member.userId !== user?.id);
+                const canDemote = canManage && !(member.role === 'admin' && adminCount <= 1);
+                const tint = avatarTints[index % avatarTints.length];
 
-      <Button mode="outlined" onPress={confirmLogout}>
-        {t('profile.logout')}
-      </Button>
-      <Button mode="text" textColor="#B3261E" onPress={confirmDeleteAccount} disabled={busy}>
-        {t('profile.deleteAccount')}
-      </Button>
-    </ScrollView>
+                return (
+                  <ListRow
+                    key={member.memberId}
+                    title={member.name}
+                    leading={
+                      <Avatar
+                        name={member.name}
+                        imageUri={member.profileImage}
+                        size="sm"
+                        tint={tint}
+                      />
+                    }
+                    right={
+                      <View style={styles.memberRight}>
+                        <RoleBadge
+                          role={member.role}
+                          adminLabel={t('family.admin')}
+                          memberLabel={t('family.member')}
+                        />
+                        {canManage ? (
+                          <Menu
+                            visible={memberMenuId === member.memberId}
+                            onDismiss={() => setMemberMenuId('')}
+                            anchor={
+                              <IconButton
+                                icon="dots-horizontal"
+                                size={22}
+                                accessibilityLabel={t('family.memberOptions')}
+                                onPress={() => setMemberMenuId(member.memberId)}
+                                disabled={Boolean(busyMember)}
+                              />
+                            }
+                          >
+                            <Menu.Item
+                              leadingIcon="account-switch-outline"
+                              title={
+                                member.role === 'admin'
+                                  ? t('family.roleMember')
+                                  : t('family.roleAdmin')
+                              }
+                              disabled={!canDemote || Boolean(busyMember)}
+                              onPress={() => {
+                                setMemberMenuId('');
+                                void handleMemberRole(
+                                  member.memberId,
+                                  member.role === 'admin' ? 'member' : 'admin',
+                                );
+                              }}
+                            />
+                            <Menu.Item
+                              leadingIcon="account-remove-outline"
+                              title={t('family.removeMember')}
+                              disabled={
+                                Boolean(busyMember) || (member.role === 'admin' && adminCount <= 1)
+                              }
+                              onPress={() => {
+                                setMemberMenuId('');
+                                confirmRemoveMember(member.memberId);
+                              }}
+                            />
+                          </Menu>
+                        ) : null}
+                      </View>
+                    }
+                  />
+                );
+              })
+            )}
+            {isAdmin ? (
+              <View style={styles.inviteBox}>
+                <Text variant="labelLarge" style={styles.inviteLabel}>
+                  {t('family.inviteCode')}
+                </Text>
+                <Text style={styles.inviteCode}>{code}</Text>
+                <View style={styles.buttonRow}>
+                  <SecondaryButton
+                    label={t('profile.copy')}
+                    icon="content-copy"
+                    onPress={() => void Clipboard.setStringAsync(code)}
+                    style={styles.flexButton}
+                  />
+                  <SecondaryButton
+                    label={t('profile.share')}
+                    icon="share-variant"
+                    onPress={() =>
+                      void Share.share({ message: `${t('family.inviteDescription')} ${code}` })
+                    }
+                    style={styles.flexButton}
+                  />
+                </View>
+              </View>
+            ) : null}
+            <SecondaryButton
+              label={t('family.leaveFamily')}
+              onPress={confirmLeave}
+              disabled={busy}
+              style={styles.dangerOutline}
+              labelStyle={styles.dangerLabel}
+            />
+          </AppCard>
+        ) : (
+          <AppCard>
+            <EmptyState title={t('errors.noFamily')} />
+          </AppCard>
+        )}
+
+        <AppCard>
+          <SectionTitle title={t('profile.settings')} />
+          <ListRow
+            title={t('common.language')}
+            subtitle={languageName(user?.language ?? 'en', t)}
+            leading={
+              <View style={[styles.settingIconCircle, { backgroundColor: appColors.lavender }]}>
+                <MaterialCommunityIcons name="translate" size={22} color={appColors.primary} />
+              </View>
+            }
+            right={
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={24}
+                color={appColors.secondaryText}
+              />
+            }
+            onPress={() => setLanguageDialogVisible(true)}
+          />
+          <ListRow
+            title={t('profile.editProfile')}
+            subtitle={t('profile.editProfileSubtitle')}
+            leading={
+              <View style={[styles.settingIconCircle, { backgroundColor: appColors.mint }]}>
+                <MaterialCommunityIcons
+                  name="account-edit-outline"
+                  size={22}
+                  color={appColors.primary}
+                />
+              </View>
+            }
+            right={
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={24}
+                color={appColors.secondaryText}
+              />
+            }
+            onPress={() => navigation.navigate('EditProfile')}
+          />
+        </AppCard>
+
+        <SecondaryButton label={t('profile.logout')} onPress={confirmLogout} disabled={busy} />
+        <TextButton
+          label={t('profile.deleteAccount')}
+          onPress={confirmDeleteAccount}
+          disabled={busy}
+          textColor={appColors.danger}
+          style={styles.deleteButton}
+        />
+        <Snackbar visible={Boolean(error)} onDismiss={() => setError('')}>
+          {error}
+        </Snackbar>
+        <Portal>
+          <Modal
+            visible={familyNameDialogVisible}
+            onDismiss={() => setFamilyNameDialogVisible(false)}
+            contentContainerStyle={styles.familyNameSheet}
+          >
+            <View style={styles.familyNameSheetContent}>
+              <Text variant="titleLarge" style={styles.languageTitle}>
+                {t('family.editName')}
+              </Text>
+              <AppTextInput
+                label={t('profile.familyName')}
+                value={familyName}
+                onChangeText={setFamilyName}
+                editable={!busy}
+              />
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <View style={styles.familyNameActions}>
+                <TextButton
+                  label={t('common.cancel')}
+                  onPress={() => setFamilyNameDialogVisible(false)}
+                  disabled={busy}
+                  style={styles.flexButton}
+                />
+                <PrimaryButton
+                  label={t('common.save')}
+                  onPress={() => void handleSaveFamily()}
+                  loading={busy}
+                  disabled={busy}
+                  style={styles.flexButton}
+                />
+              </View>
+            </View>
+          </Modal>
+          <Modal
+            visible={languageDialogVisible}
+            onDismiss={() => setLanguageDialogVisible(false)}
+            contentContainerStyle={styles.languageSheet}
+          >
+            <View style={styles.languageSheetContent}>
+              <Text variant="titleLarge" style={styles.languageTitle}>
+                {t('common.language')}
+              </Text>
+              <RadioButton.Group
+                value={user?.language ?? 'en'}
+                onValueChange={(value) => void handleLanguageChange(value)}
+              >
+                {languageOptions.map((option) => (
+                  <TouchableRipple
+                    key={option.value}
+                    onPress={() => void handleLanguageChange(option.value)}
+                    style={styles.languageOption}
+                  >
+                    <View style={styles.languageRow}>
+                      <Text style={styles.languageLabel}>{t(option.labelKey)}</Text>
+                      <RadioButton value={option.value} />
+                    </View>
+                  </TouchableRipple>
+                ))}
+              </RadioButton.Group>
+            </View>
+          </Modal>
+        </Portal>
+      </HeaderHero>
+    </ScreenContainer>
   );
 }
 
+const avatarTints = ['lavender', 'peach', 'mint', 'sky', 'butter', 'rose'] as const;
+const languageOptions: { value: Language; labelKey: string }[] = [
+  { value: 'en', labelKey: 'common.english' },
+  { value: 'hi', labelKey: 'common.hindi' },
+  { value: 'gu', labelKey: 'common.gujarati' },
+];
+
+function languageName(language: Language, translate: (key: string) => string): string {
+  const option = languageOptions.find((item) => item.value === language);
+  return option ? translate(option.labelKey) : translate('common.english');
+}
+
 const styles = StyleSheet.create({
-  container: { padding: 18, gap: 16, backgroundColor: '#F5F8F7' },
-  section: { gap: 12, paddingVertical: 18 },
-  error: { color: '#B3261E' },
-  code: { textAlign: 'center', letterSpacing: 4, paddingVertical: 6 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  member: {
+  headerAvatarSlot: {
+    width: componentSizes.buttonHeight + spacing.lg,
+    height: componentSizes.buttonHeight + spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerAvatarScale: {
+    transform: [{ scale: (componentSizes.buttonHeight + spacing.lg) / avatarSizes.md }],
+  },
+  headerEmail: { fontSize: typography.caption, lineHeight: typography.caption + spacing.sm },
+  familyHeading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#D4DEDB',
-    paddingVertical: 8,
-    gap: 8,
+    gap: spacing.md,
   },
-  memberInfo: { flex: 1, gap: 4 },
-  memberActions: { alignItems: 'flex-end' },
+  familyHeadingCopy: { flex: 1, gap: spacing.xs },
+  familyTitle: { color: appColors.text, fontWeight: '700' },
+  memberCount: { color: appColors.secondaryText },
+  inviteBox: {
+    width: '100%',
+    gap: spacing.md,
+    alignItems: 'center',
+    padding: spacing.lg,
+    borderRadius: radii.card,
+    backgroundColor: appColors.background,
+    borderWidth: 0,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  inviteLabel: { color: appColors.secondaryText, textAlign: 'center' },
+  inviteCode: {
+    color: appColors.text,
+    fontSize: typography.heading,
+    fontWeight: '800',
+    letterSpacing: spacing.sm,
+  },
+  buttonRow: { width: '100%', flexDirection: 'row', gap: spacing.sm },
+  flexButton: { flex: 1, minWidth: 0 },
+  memberRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  deleteButton: { alignSelf: 'center' },
+  dangerOutline: { borderColor: appColors.danger },
+  dangerLabel: { color: appColors.danger },
+  settingIconCircle: {
+    width: componentSizes.buttonHeight - spacing.lg,
+    height: componentSizes.buttonHeight - spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+  },
+  error: { color: appColors.danger },
+  familyNameSheet: {
+    position: 'absolute',
+    bottom: 0,
+    width: '100%',
+    padding: spacing.xl,
+    backgroundColor: appColors.surface,
+    borderTopLeftRadius: radii.large,
+    borderTopRightRadius: radii.large,
+    ...shadows.card,
+  },
+  familyNameSheetContent: { gap: spacing.md },
+  familyNameActions: { flexDirection: 'row', gap: spacing.sm },
+  languageSheet: {
+    position: 'absolute',
+    bottom: 0,
+    width: '100%',
+    padding: spacing.xl,
+    backgroundColor: appColors.surface,
+    borderTopLeftRadius: radii.large,
+    borderTopRightRadius: radii.large,
+    ...shadows.card,
+  },
+  languageSheetContent: { gap: spacing.md },
+  languageTitle: { color: appColors.text, fontWeight: '700' },
+  languageOption: { minHeight: 48, borderRadius: radii.small },
+  languageRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  languageLabel: { color: appColors.text, fontSize: typography.body },
 });

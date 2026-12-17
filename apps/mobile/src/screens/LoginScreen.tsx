@@ -1,10 +1,17 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Snackbar, Text, TextInput } from 'react-native-paper';
-import { FormScreen } from '../components/FormScreen';
+import { Text } from 'react-native-paper';
+import {
+  AppTextInput,
+  HeaderHero,
+  PrimaryButton,
+  ScreenContainer,
+  TextButton,
+} from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
+import { appColors } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -36,52 +43,55 @@ export function LoginScreen({ navigation }: Props) {
     }
   };
 
+  const visibleError = error || authError;
+
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('auth.welcomeBack')}</Text>
-      <TextInput
-        mode="outlined"
-        label={t('auth.email')}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        disabled={submitting}
-      />
-      <TextInput
-        mode="outlined"
-        label={t('auth.password')}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="password"
-        textContentType="password"
-        disabled={submitting}
-      />
-      <Button
-        mode="text"
-        onPress={() => navigation.navigate('ForgotPassword')}
-        disabled={submitting}
+    <ScreenContainer hero>
+      <HeaderHero
+        title={t('auth.welcomeBack')}
+        subtitle={t('app.welcomeDescription')}
+        onBack={() => navigation.goBack()}
+        backLabel={t('common.back')}
       >
-        {t('auth.forgotPassword')}
-      </Button>
-      <Button mode="contained" onPress={submit} loading={submitting} disabled={submitting}>
-        {submitting ? t('auth.signingIn') : t('app.login')}
-      </Button>
-      <Button mode="text" onPress={() => navigation.navigate('Register')} disabled={submitting}>
-        {t('auth.noAccount')} {t('app.register')}
-      </Button>
-      <Snackbar
-        visible={Boolean(error || authError)}
-        onDismiss={() => {
-          setError('');
-          clearAuthError();
-        }}
-      >
-        {error || authError}
-      </Snackbar>
-    </FormScreen>
+        <AppTextInput
+          label={t('auth.email')}
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          disabled={submitting}
+        />
+        <AppTextInput
+          label={t('auth.password')}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="password"
+          textContentType="password"
+          disabled={submitting}
+        />
+        <TextButton
+          label={t('auth.forgotPassword')}
+          onPress={() => navigation.navigate('ForgotPassword')}
+          disabled={submitting}
+          style={{ alignSelf: 'flex-end' }}
+        />
+        {visibleError ? <Text style={{ color: appColors.danger }}>{visibleError}</Text> : null}
+        <PrimaryButton
+          label={submitting ? t('auth.signingIn') : t('app.login')}
+          onPress={submit}
+          loading={submitting}
+          disabled={submitting}
+        />
+        <TextButton
+          label={`${t('auth.noAccount')} ${t('app.register')}`}
+          onPress={() => navigation.navigate('Register')}
+          disabled={submitting}
+          style={{ alignSelf: 'center' }}
+        />
+      </HeaderHero>
+    </ScreenContainer>
   );
 }

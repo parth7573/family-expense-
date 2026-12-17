@@ -1,17 +1,25 @@
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Share } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Share, View } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Snackbar, Text } from 'react-native-paper';
-import { FormScreen } from '../components/FormScreen';
+import { Snackbar, Text } from 'react-native-paper';
+import {
+  AppCard,
+  HeaderHero,
+  PrimaryButton,
+  ScreenContainer,
+  SecondaryButton,
+} from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
+import { appColors, spacing, typography } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'InviteCode'>;
 
-export function InviteCodeScreen({ route }: Props) {
+export function InviteCodeScreen({ navigation, route }: Props) {
   const { t } = useTranslation();
   const { refreshProfile } = useAuth();
   const [snackbarVisible, setSnackbarVisible] = useState(false);
@@ -41,34 +49,53 @@ export function InviteCodeScreen({ route }: Props) {
   };
 
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('family.inviteTitle')}</Text>
-      <Text variant="bodyLarge">{t('family.inviteDescription')}</Text>
-      <Text
-        variant="headlineLarge"
-        accessibilityLabel={`${t('family.inviteCode')}: ${inviteCode}`}
-        style={{ letterSpacing: 4, textAlign: 'center', paddingVertical: 18 }}
+    <ScreenContainer hero>
+      <HeaderHero
+        title={t('family.inviteTitle')}
+        subtitle={t('family.inviteDescription')}
+        onBack={() => navigation.goBack()}
+        backLabel={t('common.back')}
       >
-        {inviteCode}
-      </Text>
-      <Button mode="outlined" onPress={copyCode}>
-        {t('family.copyCode')}
-      </Button>
-      <Button mode="outlined" onPress={shareCode}>
-        {t('family.shareCode')}
-      </Button>
-      {error ? <Text style={{ color: '#B3261E' }}>{error}</Text> : null}
-      <Button
-        mode="contained"
-        onPress={continueToFamily}
-        loading={continuing}
-        disabled={continuing}
-      >
-        {t('common.continue')}
-      </Button>
-      <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)}>
-        {t('family.copied')}
-      </Snackbar>
-    </FormScreen>
+        <AppCard style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
+          <MaterialCommunityIcons
+            name="account-group-outline"
+            size={40}
+            color={appColors.primary}
+          />
+          <Text accessibilityLabel={`${t('family.inviteCode')}: ${inviteCode}`} style={styles.code}>
+            {inviteCode}
+          </Text>
+          <View style={styles.actions}>
+            <SecondaryButton label={t('family.copyCode')} icon="content-copy" onPress={copyCode} />
+            <SecondaryButton
+              label={t('family.shareCode')}
+              icon="share-variant"
+              onPress={shareCode}
+            />
+          </View>
+        </AppCard>
+        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        <PrimaryButton
+          label={t('common.continue')}
+          onPress={continueToFamily}
+          loading={continuing}
+          disabled={continuing}
+        />
+        <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)}>
+          {t('family.copied')}
+        </Snackbar>
+      </HeaderHero>
+    </ScreenContainer>
   );
 }
+
+const styles = {
+  code: {
+    color: appColors.text,
+    fontSize: typography.heading,
+    fontWeight: '800' as const,
+    letterSpacing: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  actions: { width: '100%', gap: spacing.sm },
+};

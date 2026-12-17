@@ -1,11 +1,22 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Text, TextInput } from 'react-native-paper';
-import { FormScreen } from '../components/FormScreen';
+import { Text } from 'react-native-paper';
+import {
+  AppTextInput,
+  HeaderHero,
+  PrimaryButton,
+  ScreenContainer,
+  TextButton,
+} from '../components/ui';
+import type { AuthStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
+import { appColors } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
-export function RegisterScreen() {
+type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
+
+export function RegisterScreen({ navigation }: Props) {
   const { t } = useTranslation();
   const { register } = useAuth();
   const [name, setName] = useState('');
@@ -37,53 +48,66 @@ export function RegisterScreen() {
   };
 
   return (
-    <FormScreen>
-      <Text variant="headlineLarge">{t('auth.createAccount')}</Text>
-      <TextInput
-        mode="outlined"
-        label={t('auth.name')}
-        value={name}
-        onChangeText={setName}
-        autoComplete="name"
-        textContentType="name"
-        disabled={submitting}
-      />
-      <TextInput
-        mode="outlined"
-        label={t('auth.email')}
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        disabled={submitting}
-      />
-      <TextInput
-        mode="outlined"
-        label={t('auth.password')}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="new-password"
-        textContentType="newPassword"
-        disabled={submitting}
-      />
-      <Text variant="bodySmall">{t('auth.passwordHint')}</Text>
-      <TextInput
-        mode="outlined"
-        label={t('auth.confirmPassword')}
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        secureTextEntry
-        autoComplete="new-password"
-        textContentType="newPassword"
-        disabled={submitting}
-      />
-      {error ? <Text style={{ color: '#B3261E' }}>{error}</Text> : null}
-      <Button mode="contained" onPress={submit} loading={submitting} disabled={submitting}>
-        {submitting ? t('auth.creatingAccount') : t('auth.createAccount')}
-      </Button>
-    </FormScreen>
+    <ScreenContainer hero>
+      <HeaderHero
+        title={t('auth.createAccount')}
+        subtitle={t('app.welcomeDescription')}
+        onBack={() => navigation.goBack()}
+        backLabel={t('common.back')}
+      >
+        <AppTextInput
+          label={t('auth.name')}
+          value={name}
+          onChangeText={setName}
+          autoComplete="name"
+          textContentType="name"
+          disabled={submitting}
+        />
+        <AppTextInput
+          label={t('auth.email')}
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          disabled={submitting}
+        />
+        <AppTextInput
+          label={t('auth.password')}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          disabled={submitting}
+        />
+        <Text variant="bodyLarge" style={{ color: appColors.secondaryText }}>
+          {t('auth.passwordHint')}
+        </Text>
+        <AppTextInput
+          label={t('auth.confirmPassword')}
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          disabled={submitting}
+        />
+        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        <PrimaryButton
+          label={submitting ? t('auth.creatingAccount') : t('auth.createAccount')}
+          onPress={submit}
+          loading={submitting}
+          disabled={submitting}
+        />
+        <TextButton
+          label={`${t('auth.alreadyAccount')} ${t('app.login')}`}
+          onPress={() => navigation.navigate('Login')}
+          disabled={submitting}
+          style={{ alignSelf: 'center' }}
+        />
+      </HeaderHero>
+    </ScreenContainer>
   );
 }
