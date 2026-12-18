@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { IconButton, Snackbar, Text } from 'react-native-paper';
+import { IconButton, ProgressBar, Snackbar, Text } from 'react-native-paper';
 import type { MainTabParamList } from '../navigation/types';
 import {
   AppCard,
@@ -20,10 +20,13 @@ import {
   SkeletonPlaceholder,
 } from '../components/ui';
 import { useDashboard } from '../hooks/useDashboard';
+import { useBudget } from '../hooks/useBudget';
 import type {
+  BudgetStatus,
   DashboardCategoryTotal,
   DashboardMemberTotal,
   DashboardRecentExpense,
+  FamilyBudget,
 } from '../services/api/types';
 import { useAuth } from '../store/AuthContext';
 import {
@@ -36,7 +39,7 @@ import {
   shadows,
   spacing,
 } from '../theme/theme';
-import { formatPaise } from '../utils/currency';
+import { formatPaise, formatShortRupees } from '../utils/currency';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Home'>;
 type PastelTint = 'lavender' | 'peach' | 'mint' | 'sky' | 'butter' | 'rose';
@@ -54,7 +57,17 @@ export function HomeScreen() {
     selectedMonth.month,
     selectedMonth.year,
   );
+  const {
+    data: budget,
+    loading: budgetLoading,
+    error: budgetError,
+    refresh: refreshBudget,
+  } = useBudget(currentMonth.month, currentMonth.year);
   const locale = getLocale(i18n.language);
+  const refreshAll = useCallback(() => {
+    refresh();
+    refreshBudget();
+  }, [refresh, refreshBudget]);
   const currentMonthLabel = formatMonth(selectedMonth.month, selectedMonth.year, locale);
   const canGoForward =
     selectedMonth.year < currentMonth.year ||
@@ -101,7 +114,7 @@ export function HomeScreen() {
   const monthlyChartData = useMemo<barDataItem[]>(
     () =>
       monthlyTrend.map((point) => ({
-        value: point.totalPaise,
+        value: point.totalPaise / 100,
         label: formatShortMonth(point.month, point.year, locale),
         frontColor: appColors.primary,
         onPress: () => setChartMessage(formatPaise(point.totalPaise, locale)),
@@ -112,7 +125,7 @@ export function HomeScreen() {
   const dailyChartData = useMemo<barDataItem[]>(
     () =>
       (summary?.dailyTotals ?? []).map((point, index) => ({
-        value: point.totalPaise,
+        value: point.totalPaise / 100,
         label: index % 5 === 0 ? (index + 1).toLocaleString(locale) : '',
         frontColor: appColors.primary,
         onPress: () => setChartMessage(formatPaise(point.totalPaise, locale)),
@@ -201,7 +214,7 @@ export function HomeScreen() {
           refreshControl={
             <RefreshControl
               refreshing={loading && Boolean(summary)}
-              onRefresh={refresh}
+              onRefresh={refreshAll}
               tintColor={appColors.primary}
             />
           }
@@ -209,7 +222,7 @@ export function HomeScreen() {
           {error ? (
             <View style={styles.errorBlock}>
               <Text style={styles.errorText}>{error}</Text>
-              <PrimaryButton label={t('common.retry')} onPress={refresh} />
+              <PrimaryButton label={t('common.retry')} onPress={refreshAll} />
             </View>
           ) : null}
 
@@ -260,6 +273,27 @@ export function HomeScreen() {
               color={appColors.secondaryText}
             />
           </Pressable>
+
+          {!budgetLoading && !budgetError && (budget?.budget || family?.role === 'admin') ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate('Profile', {
+                  screen: 'Budget',
+                  params: { month: currentMonth.month, year: currentMonth.year },
+                })
+              }
+            >
+              <BudgetCard
+                budget={budget?.budget ?? null}
+                spentPaise={budget?.spentPaise ?? 0}
+                percentUsed={budget?.percentUsed ?? 0}
+                status={budget?.status ?? 'ok'}
+                locale={locale}
+                translate={t}
+              />
+            </Pressable>
+          ) : null}
 
           <SectionTitle
             title={t('dashboard.categoryWise')}
@@ -335,6 +369,7 @@ export function HomeScreen() {
                     barWidth={dashboardLayout.monthlyBarWidth}
                     spacing={dashboardLayout.monthlyBarSpacing}
                     noOfSections={3}
+                    formatYLabel={(label) => formatShortRupees(Number(label), locale)}
                     barBorderRadius={radii.small}
                     xAxisLabelTextStyle={styles.chartLabel}
                     yAxisTextStyle={styles.chartLabel}
@@ -358,15 +393,16 @@ export function HomeScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <BarChart
                   data={dailyChartData}
+                  barWidth={getDailyBarWidth(dailyChartData.length)}
                   width={Math.max(
-                    dashboardLayout.dailyBarWidth + dashboardLayout.dailyBarSpacing,
+                    getDailyBarWidth(dailyChartData.length) + dashboardLayout.dailyBarSpacing,
                     dailyChartData.length *
-                      (dashboardLayout.dailyBarWidth + dashboardLayout.dailyBarSpacing),
+                      (getDailyBarWidth(dailyChartData.length) + dashboardLayout.dailyBarSpacing),
                   )}
                   height={dashboardLayout.chartHeight}
-                  barWidth={dashboardLayout.dailyBarWidth}
                   spacing={dashboardLayout.dailyBarSpacing}
                   noOfSections={3}
+                  formatYLabel={(label) => formatShortRupees(Number(label), locale)}
                   barBorderRadius={radii.small}
                   xAxisLabelTextStyle={styles.chartLabel}
                   yAxisTextStyle={styles.chartLabel}
@@ -434,6 +470,69 @@ function QuickStat({ label, value }: { label: string; value: string }) {
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
+    </AppCard>
+  );
+}
+
+function BudgetCard({
+  budget,
+  spentPaise,
+  percentUsed,
+  status,
+  locale,
+  translate,
+}: {
+  budget: FamilyBudget | null;
+  spentPaise: number;
+  percentUsed: number;
+  status: BudgetStatus;
+  locale: string;
+  translate: TFunction;
+}) {
+  const barColor =
+    status === 'exceeded'
+      ? appColors.danger
+      : status === 'warning'
+        ? appColors.warning
+        : appColors.primary;
+  return (
+    <AppCard style={styles.budgetCard}>
+      <View style={styles.budgetHeading}>
+        <View style={styles.budgetIcon}>
+          <MaterialCommunityIcons
+            name="wallet-outline"
+            size={iconSizes.medium}
+            color={appColors.primary}
+          />
+        </View>
+        <View style={styles.budgetCopy}>
+          <Text style={styles.budgetTitle} numberOfLines={2}>
+            {translate(budget ? 'budget.title' : 'budget.setPrompt')}
+          </Text>
+          {budget ? (
+            <Text style={styles.budgetAmount} numberOfLines={1}>
+              {formatPaise(spentPaise, locale)} / {formatPaise(budget.totalBudgetPaise, locale)}
+            </Text>
+          ) : null}
+        </View>
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={iconSizes.medium}
+          color={appColors.secondaryText}
+        />
+      </View>
+      {budget ? (
+        <>
+          <ProgressBar
+            progress={Math.min(percentUsed / 100, 1)}
+            color={barColor}
+            style={styles.budgetProgress}
+          />
+          <Text style={[styles.budgetPercent, { color: barColor }]}>
+            {translate('budget.percentUsed', { percent: percentUsed })}
+          </Text>
+        </>
+      ) : null}
     </AppCard>
   );
 }
@@ -575,6 +674,16 @@ function getLocale(language: string): string {
   return 'en-IN';
 }
 
+function getDailyBarWidth(count: number): number {
+  return Math.max(
+    dashboardLayout.dailyBarWidth,
+    Math.min(
+      dashboardLayout.monthlyBarWidth,
+      Math.floor(280 / Math.max(count, 1)),
+    ),
+  );
+}
+
 const styles = StyleSheet.create({
   heroMeta: { gap: spacing.sm },
   heroEyebrow: {
@@ -639,6 +748,21 @@ const styles = StyleSheet.create({
     color: appColors.secondaryText,
     fontSize: dashboardTypeScale.body,
   },
+  budgetCard: { gap: spacing.sm },
+  budgetHeading: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  budgetIcon: {
+    width: componentSizes.touchTarget,
+    height: componentSizes.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: appColors.mint,
+  },
+  budgetCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  budgetTitle: { color: appColors.text, fontSize: dashboardTypeScale.subtitle, fontWeight: '700' },
+  budgetAmount: { color: appColors.secondaryText, fontSize: dashboardTypeScale.caption },
+  budgetProgress: { height: dashboardLayout.progressHeight, borderRadius: radii.pill },
+  budgetPercent: { fontSize: dashboardTypeScale.caption, fontWeight: '700', textAlign: 'right' },
   dashboardSectionTitle: {
     fontSize: dashboardTypeScale.title,
     lineHeight: dashboardTypeScale.title + spacing.sm,

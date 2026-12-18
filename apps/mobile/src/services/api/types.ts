@@ -51,6 +51,7 @@ export interface ExpenseCategory {
   colorKey: CategoryColorKey;
   isSystem: boolean;
   isActive: boolean;
+  translationKey?: string | null;
 }
 
 export interface ExpensePerson {
@@ -204,6 +205,154 @@ export interface MonthlyTrendPoint {
   month: number;
   year: number;
   totalPaise: number;
+}
+
+export type BudgetStatus = 'ok' | 'warning' | 'exceeded';
+
+export interface BudgetCategoryLimit {
+  categoryId: string;
+  limitPaise: number;
+}
+
+export interface FamilyBudget {
+  id: string;
+  month: number;
+  year: number;
+  totalBudgetPaise: number;
+  categoryLimits: BudgetCategoryLimit[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface BudgetCategoryUsage {
+  categoryId: string;
+  name: string;
+  translationKey: string | null;
+  icon: CategoryIconKey;
+  color: CategoryColorKey;
+  limitPaise: number;
+  spentPaise: number;
+  remainingPaise: number;
+  percentUsed: number;
+  status: BudgetStatus;
+}
+
+export interface BudgetSummary {
+  month: number;
+  year: number;
+  budget: FamilyBudget | null;
+  spentPaise: number;
+  remainingPaise: number | null;
+  percentUsed: number | null;
+  status: BudgetStatus | null;
+  categoryUsage: BudgetCategoryUsage[];
+  suggestedFrom: FamilyBudget | null;
+}
+
+export interface ReportCategoryTotal {
+  categoryId: string;
+  name: string;
+  translationKey: string | null;
+  icon: CategoryIconKey;
+  color: CategoryColorKey;
+  totalPaise: number;
+  count: number;
+  percent?: number;
+}
+
+export interface ReportMemberTotal {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  totalPaise: number;
+  count: number;
+  percent?: number;
+}
+
+export interface ReportAddedByCount {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  addedByCount: number;
+}
+
+export interface ReportDailyTotal {
+  date: string;
+  totalPaise: number;
+}
+
+export interface ReportHighestExpense {
+  id: string;
+  title: string;
+  amountPaise: number;
+  date: string;
+  category: ReportCategoryTotal | null;
+  paidBy: { userId: string; name: string; avatar: string | null };
+}
+
+export interface ReportCategoryChange {
+  categoryId: string;
+  category: string;
+  currentTotalPaise: number;
+  previousTotalPaise: number;
+  percentChange: number | null;
+}
+
+export interface ReportInsight {
+  key:
+    | 'noData'
+    | 'topCategory'
+    | 'categoryUp'
+    | 'categoryDown'
+    | 'categoryNew'
+    | 'budgetAlmostUsed'
+    | 'budgetExceeded';
+  params: Record<string, string | number>;
+}
+
+export interface BudgetUtilization {
+  totalBudgetPaise: number;
+  spentPaise: number;
+  remainingPaise: number;
+  percentUsed: number;
+  status: BudgetStatus;
+  categoryLimits: BudgetCategoryLimit[];
+}
+
+export interface MonthlyReport {
+  month: number;
+  year: number;
+  totalPaise: number;
+  transactionCount: number;
+  averageDailyPaise: number;
+  highestCategory: ReportCategoryTotal | null;
+  highestExpense: ReportHighestExpense | null;
+  byCategory: ReportCategoryTotal[];
+  byMember: ReportMemberTotal[];
+  addedByCount: ReportAddedByCount[];
+  dailyTotals: ReportDailyTotal[];
+  budgetUtilization: BudgetUtilization | null;
+  comparison: {
+    previousTotalPaise: number;
+    percentChange: number | null;
+    categories: ReportCategoryChange[];
+  };
+  insights: ReportInsight[];
+}
+
+export interface YearlyMonthTotal {
+  month: number;
+  totalPaise: number;
+  transactionCount: number;
+}
+
+export interface YearlyReport {
+  year: number;
+  months: YearlyMonthTotal[];
+  byCategory: ReportCategoryTotal[];
+  byMember: ReportMemberTotal[];
+  bestMonth: YearlyMonthTotal | null;
+  worstMonth: YearlyMonthTotal | null;
 }
 
 export interface CreateCategoryInput {

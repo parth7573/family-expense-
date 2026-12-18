@@ -41,6 +41,7 @@ export type ProfileStackParamList = {
   FamilyDocuments: undefined;
   DocumentForm: { documentId?: string } | undefined;
   DocumentDetail: { documentId: string };
+  Budget: { month?: number; year?: number } | undefined;
 };
 
 export type RootStackParamList = {

@@ -12,6 +12,7 @@ export const appColors = {
   secondaryText: '#6B7C7D',
   success: '#3FB97B',
   danger: '#E5584F',
+  warning: '#C28A00',
   lavender: '#E3D9F7',
   peach: '#FBE9DA',
   mint: '#D8F3E3',

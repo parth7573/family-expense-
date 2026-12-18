@@ -16,6 +16,32 @@ export function formatPaise(amountPaise: number, locale = 'en-IN'): string {
   return `${isNegative ? '-' : ''}₹${formattedRupees}.${paise.toString().padStart(2, '0')}`;
 }
 
+export function formatShortPaise(amountPaise: number, locale = 'en-IN'): string {
+  if (!Number.isSafeInteger(amountPaise)) {
+    throw new RangeError('Amount must be a safe integer in paise.');
+  }
+  return formatShortRupees(amountPaise / 100, locale);
+}
+
+export function formatShortRupees(amountRupees: number, locale = 'en-IN'): string {
+  if (!Number.isFinite(amountRupees)) {
+    throw new RangeError('Amount must be a finite number in rupees.');
+  }
+  const absolute = Math.abs(amountRupees);
+  const [divisor, suffix] =
+    absolute >= 10_000_000
+      ? [10_000_000, 'Cr']
+      : absolute >= 100_000
+        ? [100_000, 'L']
+        : absolute >= 1_000
+          ? [1_000, 'k']
+          : [1, ''];
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: suffix ? 1 : 0,
+  }).format(amountRupees / divisor);
+  return `${formatted}${suffix}`;
+}
+
 export function parseRupeesToPaise(input: string, allowZero = false): number | null {
   const value = input.replace(/[₹,\s]/g, '');
   if (!value || !/^\d+(?:\.\d{0,2})?$/.test(value)) return null;

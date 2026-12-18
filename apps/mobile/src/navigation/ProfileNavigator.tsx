@@ -4,6 +4,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { FamilyDocumentsScreen } from '../screens/FamilyDocumentsScreen';
 import { DocumentFormScreen } from '../screens/DocumentFormScreen';
 import { DocumentDetailScreen } from '../screens/DocumentDetailScreen';
+import { BudgetScreen } from '../screens/BudgetScreen';
 import type { ProfileStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -16,6 +17,7 @@ export function ProfileNavigator() {
       <Stack.Screen name="FamilyDocuments" component={FamilyDocumentsScreen} />
       <Stack.Screen name="DocumentForm" component={DocumentFormScreen} />
       <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} />
+      <Stack.Screen name="Budget" component={BudgetScreen} />
     </Stack.Navigator>
   );
 }
