@@ -29,3 +29,10 @@
 ## Next
 
 - Reports/PDF, budgets, and family documents remain pending.
+
+- Phase 4: Dashboard summary and trend APIs (IST, aggregation), Home dashboard (hero, stats, category/member, charts, recent), History filter sheet and chips
+- Pending: Phase 5 Documents, Phase 6 Budget + Monthly PDF report, then UI redesign pass
+
+## Known bugs (fix before Phase 7)
+- Documents: tapping the photo does not open full screen viewer (detail/list tap)
+- Documents: PDF upload shows an error (check multer file type, mobile document picker mime, Cloudinary resource_type "raw"/"image" for PDFs)

@@ -236,6 +236,31 @@ export function HomeScreen() {
             </View>
           ) : null}
 
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              navigation.navigate('Profile', { screen: 'FamilyDocuments' })
+            }
+            style={styles.documentsShortcut}
+          >
+            <MaterialCommunityIcons
+              name="folder-lock-outline"
+              size={iconSizes.large}
+              color={appColors.primary}
+            />
+            <View style={styles.documentsShortcutCopy}>
+              <Text style={styles.documentsShortcutTitle}>{t('documents.title')}</Text>
+              <Text style={styles.documentsShortcutSubtitle} numberOfLines={2}>
+                {t('documents.shortcutSubtitle')}
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={iconSizes.medium}
+              color={appColors.secondaryText}
+            />
+          </Pressable>
+
           <SectionTitle
             title={t('dashboard.categoryWise')}
             titleStyle={styles.dashboardSectionTitle}
@@ -594,6 +619,26 @@ const styles = StyleSheet.create({
   },
   scroll: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: spacing.xxl },
+  documentsShortcut: {
+    minHeight: componentSizes.touchTarget + spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.card,
+    backgroundColor: appColors.surface,
+    ...shadows.card,
+  },
+  documentsShortcutCopy: { flex: 1, gap: spacing.xs },
+  documentsShortcutTitle: {
+    color: appColors.text,
+    fontSize: dashboardTypeScale.subtitle,
+    fontWeight: '700',
+  },
+  documentsShortcutSubtitle: {
+    color: appColors.secondaryText,
+    fontSize: dashboardTypeScale.body,
+  },
   dashboardSectionTitle: {
     fontSize: dashboardTypeScale.title,
     lineHeight: dashboardTypeScale.title + spacing.sm,

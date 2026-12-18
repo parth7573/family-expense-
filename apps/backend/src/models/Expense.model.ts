@@ -3,8 +3,10 @@ import { Schema, model } from 'mongoose';
 
 const receiptSchema = new Schema(
   {
-    url: { type: String, trim: true },
-    publicId: { type: String, trim: true },
+    publicId: { type: String, required: true, trim: true },
+    resourceType: { type: String, enum: ['image', 'raw'], required: true },
+    format: { type: String, required: true, trim: true },
+    bytes: { type: Number, required: true, min: 1 },
   },
   { _id: false },
 );

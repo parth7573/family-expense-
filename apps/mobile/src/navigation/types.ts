@@ -19,7 +19,7 @@ export type MainTabParamList = {
   Transactions: NavigatorScreenParams<ExpenseStackParamList>;
   AddExpense: undefined;
   Reports: undefined;
-  Profile: undefined;
+  Profile: NavigatorScreenParams<ProfileStackParamList>;
 };
 
 export type ExpenseStackParamList = {
@@ -38,6 +38,9 @@ export type ExpenseStackParamList = {
 export type ProfileStackParamList = {
   Profile: undefined;
   EditProfile: undefined;
+  FamilyDocuments: undefined;
+  DocumentForm: { documentId?: string } | undefined;
+  DocumentDetail: { documentId: string };
 };
 
 export type RootStackParamList = {

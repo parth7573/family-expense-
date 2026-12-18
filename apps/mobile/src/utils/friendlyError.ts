@@ -15,6 +15,14 @@ const apiMessageKeys: Record<string, string> = {
   'The selected family member is not available.': 'errors.memberUnavailable',
   'You can only change expenses you added.': 'errors.expensePermission',
   'Expense not found.': 'errors.expenseNotFound',
+  'You can only change documents you uploaded.': 'errors.documentPermission',
+  'Document not found.': 'errors.documentNotFound',
+  'This family has reached the 200 document limit.': 'errors.documentLimit',
+  'This file does not match a supported image or PDF type.': 'errors.invalidDocumentFile',
+  'Images must be 5 MB or smaller.': 'errors.imageTooLarge',
+  'PDF files must be 10 MB or smaller.': 'errors.pdfTooLarge',
+  'Files must be 10 MB or smaller.': 'errors.uploadTooLarge',
+  'Receipts must be JPEG, PNG, or WebP images.': 'errors.receiptImageOnly',
 };
 
 const firebaseCodeKeys: Record<string, string> = {

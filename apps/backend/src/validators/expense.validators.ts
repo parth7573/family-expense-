@@ -5,13 +5,6 @@ const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid identifier.')
 export const expenseIdParamsSchema = z.object({ id: objectIdSchema });
 const amountPaiseSchema = z.number().int().safe().min(1).max(1_000_000_000);
 const expenseDateSchema = z.string().datetime({ offset: true });
-const receiptSchema = z
-  .object({
-    url: z.string().trim().url().max(2048),
-    publicId: z.string().trim().min(1).max(255),
-  })
-  .strict();
-
 const expenseFieldsSchema = {
   title: z.string().trim().max(160).optional(),
   amountPaise: amountPaiseSchema,
@@ -21,7 +14,6 @@ const expenseFieldsSchema = {
   expenseDate: expenseDateSchema,
   description: z.string().trim().max(1000).optional(),
   notes: z.string().trim().max(1000).optional(),
-  receipt: receiptSchema.optional(),
 };
 
 export const createExpenseSchema = z.object(expenseFieldsSchema).strict();
@@ -36,7 +28,6 @@ export const updateExpenseSchema = z
     expenseDate: expenseFieldsSchema.expenseDate.optional(),
     description: expenseFieldsSchema.description,
     notes: expenseFieldsSchema.notes,
-    receipt: receiptSchema.nullable().optional(),
   })
   .strict()
   .refine(

@@ -7,6 +7,7 @@ const familySchema = new Schema(
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     profileImage: { type: String, trim: true },
     currency: { type: String, default: 'INR', uppercase: true, trim: true },
+    documentsCount: { type: Number, default: 0, min: 0, required: true },
     isDeleted: { type: Boolean, default: false, required: true },
   },
   { timestamps: true },

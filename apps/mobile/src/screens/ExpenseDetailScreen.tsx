@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Snackbar, Text } from 'react-native-paper';
+import { Modal, Portal, Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   EmptyState,
@@ -36,6 +36,8 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [receiptVisible, setReceiptVisible] = useState(false);
+  const [receiptUrlRefreshAttempted, setReceiptUrlRefreshAttempted] = useState(false);
 
   const loadExpense = useCallback(async () => {
     setLoading(true);
@@ -51,6 +53,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
+      setReceiptUrlRefreshAttempted(false);
       void loadExpense();
     }, [loadExpense]),
   );
@@ -196,20 +199,28 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   }
                 />
               ) : null}
-              {expense.receipt?.url ? (
-                <ListRow
-                  title={t('expenses.receipt')}
-                  subtitle={expense.receipt.url}
-                  leading={
-                    <MaterialCommunityIcons
-                      name="receipt-text-outline"
-                      size={24}
-                      color={appColors.primary}
-                    />
-                  }
-                />
-              ) : null}
             </AppCard>
+            {expense.receipt ? (
+              <AppCard>
+                <Text style={styles.receiptTitle}>{t('expenses.receipt')}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('documents.openReceipt')}
+                  onPress={() => setReceiptVisible(true)}
+                  style={styles.receiptPreview}
+                >
+                  <Image
+                    source={{ uri: expense.receipt.thumbnailUrl }}
+                    style={styles.receiptImage}
+                    onError={() => {
+                      if (receiptUrlRefreshAttempted) return;
+                      setReceiptUrlRefreshAttempted(true);
+                      void loadExpense();
+                    }}
+                  />
+                </Pressable>
+              </AppCard>
+            ) : null}
             {canEdit ? (
               <View style={styles.actions}>
                 <PrimaryButton
@@ -240,6 +251,33 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
         <Snackbar visible={Boolean(error && expense)} onDismiss={() => setError('')}>
           {error}
         </Snackbar>
+        <Portal>
+          <Modal
+            visible={receiptVisible}
+            onDismiss={() => setReceiptVisible(false)}
+            contentContainerStyle={styles.receiptModal}
+          >
+            {expense?.receipt ? (
+              <ScrollView
+                minimumZoomScale={1}
+                maximumZoomScale={3}
+                centerContent
+                contentContainerStyle={styles.receiptZoom}
+              >
+                <Image
+                  source={{ uri: expense.receipt.url }}
+                  style={styles.receiptFullImage}
+                  resizeMode="contain"
+                  onError={() => {
+                    if (receiptUrlRefreshAttempted) return;
+                    setReceiptUrlRefreshAttempted(true);
+                    void loadExpense();
+                  }}
+                />
+              </ScrollView>
+            ) : null}
+          </Modal>
+        </Portal>
       </HeaderHero>
     </ScreenContainer>
   );
@@ -264,4 +302,23 @@ const styles = StyleSheet.create({
     borderRadius: radii.small,
     backgroundColor: appColors.surfaceVariant,
   },
+  receiptTitle: { color: appColors.text, fontSize: typography.body, fontWeight: '700' },
+  receiptPreview: {
+    height: componentSizes.receiptDetailHeight,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.small,
+    backgroundColor: appColors.surfaceVariant,
+  },
+  receiptImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  receiptModal: {
+    height: '85%',
+    margin: spacing.lg,
+    overflow: 'hidden',
+    borderRadius: radii.card,
+    backgroundColor: appColors.surface,
+  },
+  receiptZoom: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  receiptFullImage: { width: '100%', height: '100%' },
 });

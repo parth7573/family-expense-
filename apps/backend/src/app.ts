@@ -10,6 +10,7 @@ import { requestLoggerMiddleware } from './middlewares/requestLogger.middleware'
 import { authRouter } from './routes/auth.routes';
 import { categoriesRouter } from './routes/categories.routes';
 import { dashboardRouter } from './routes/dashboard.routes';
+import { documentsRouter } from './routes/documents.routes';
 import { expensesRouter } from './routes/expenses.routes';
 import { familiesRouter } from './routes/families.routes';
 import { healthRouter } from './routes/health.routes';
@@ -44,6 +45,7 @@ app.use('/api/v1/users', usersRouter);
 app.use('/api/v1/families', familiesRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
+app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/expenses', expensesRouter);
 
 app.use(notFoundMiddleware);

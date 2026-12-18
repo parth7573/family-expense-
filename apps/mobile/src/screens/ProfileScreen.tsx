@@ -447,6 +447,27 @@ export function ProfileScreen({ navigation }: Props) {
             }
             onPress={() => navigation.navigate('EditProfile')}
           />
+          <ListRow
+            title={t('documents.title')}
+            subtitle={t('documents.shortcutSubtitle')}
+            leading={
+              <View style={[styles.settingIconCircle, { backgroundColor: appColors.sky }]}>
+                <MaterialCommunityIcons
+                  name="folder-lock-outline"
+                  size={22}
+                  color={appColors.primary}
+                />
+              </View>
+            }
+            right={
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={24}
+                color={appColors.secondaryText}
+              />
+            }
+            onPress={() => navigation.navigate('FamilyDocuments')}
+          />
         </AppCard>
 
         <SecondaryButton label={t('profile.logout')} onPress={confirmLogout} disabled={busy} />

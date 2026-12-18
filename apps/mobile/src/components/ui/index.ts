@@ -7,6 +7,7 @@ export { HeaderHero } from './HeaderHero';
 export { ListRow } from './ListRow';
 export { PrimaryButton, SecondaryButton, TextButton } from './Buttons';
 export { RoleBadge } from './RoleBadge';
+export { ReceiptPicker } from './ReceiptPicker';
 export { ScreenContainer } from './ScreenContainer';
 export { SectionTitle } from './SectionTitle';
 export { SkeletonPlaceholder } from './SkeletonPlaceholder';

@@ -1,6 +1,9 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { FamilyDocumentsScreen } from '../screens/FamilyDocumentsScreen';
+import { DocumentFormScreen } from '../screens/DocumentFormScreen';
+import { DocumentDetailScreen } from '../screens/DocumentDetailScreen';
 import type { ProfileStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -10,6 +13,9 @@ export function ProfileNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="FamilyDocuments" component={FamilyDocumentsScreen} />
+      <Stack.Screen name="DocumentForm" component={DocumentFormScreen} />
+      <Stack.Screen name="DocumentDetail" component={DocumentDetailScreen} />
     </Stack.Navigator>
   );
 }

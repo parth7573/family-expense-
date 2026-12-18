@@ -7,6 +7,7 @@ import type {
   ExpenseListResponse,
   UpdateExpenseInput,
 } from './types';
+import type { ExpenseReceipt } from './types';
 
 const expenseMutationListeners = new Set<() => void>();
 
@@ -56,6 +57,38 @@ export async function updateExpense(
 export async function deleteExpense(expenseId: string): Promise<void> {
   const response = await apiClient.delete<ApiResponse<{ expenseId: string; isDeleted: boolean }>>(
     `/expenses/${expenseId}`,
+  );
+  if (!response.data.success) throw new Error(response.data.message);
+  notifyExpenseMutation();
+}
+
+export async function uploadExpenseReceipt(
+  expenseId: string,
+  file: { uri: string; name: string; type: string },
+  onProgress?: (progress: number) => void,
+): Promise<ExpenseReceipt> {
+  const form = new FormData();
+  form.append('file', { ...file } as unknown as Blob);
+  const response = await apiClient.post<ApiResponse<{ expense: Expense }>>(
+    `/expenses/${expenseId}/receipt`,
+    form,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (event) => {
+        if (event.total) onProgress?.(event.loaded / event.total);
+      },
+    },
+  );
+  if (!response.data.success || !response.data.data.expense.receipt) {
+    throw new Error(response.data.success ? 'Receipt upload returned no image.' : response.data.message);
+  }
+  notifyExpenseMutation();
+  return response.data.data.expense.receipt;
+}
+
+export async function deleteExpenseReceipt(expenseId: string): Promise<void> {
+  const response = await apiClient.delete<ApiResponse<{ expense: Expense }>>(
+    `/expenses/${expenseId}/receipt`,
   );
   if (!response.data.success) throw new Error(response.data.message);
   notifyExpenseMutation();

@@ -12,6 +12,8 @@ import { sendSuccess } from '../utils/apiResponse';
 import { runAtomic } from '../utils/mongoTransaction';
 import { getIstDayRange } from '../utils/istDateRange';
 import { listExpensesQuerySchema } from '../validators/expense.validators';
+import { getSignedAssetUrl, deleteCloudinaryAsset } from '../config/cloudinary';
+import { validateImageUpload, uploadMemoryFile } from '../middlewares/upload.middleware';
 
 const POPULATE_EXPENSES = [
   { path: 'categoryId', select: 'name iconKey colorKey isSystem isActive' },
@@ -31,7 +33,6 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     expenseDate: string;
     description?: string;
     notes?: string;
-    receipt?: { url: string; publicId: string };
   };
 
   const category = await findAvailableCategory(input.categoryId, familyId);
@@ -62,7 +63,6 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     expenseDate,
     ...(input.description ? { description: input.description } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
-    ...(input.receipt ? { receipt: input.receipt } : {}),
     isDeleted: false,
   };
   const created = await runAtomic(
@@ -100,7 +100,7 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     response,
     'Expense added.',
     {
-      expense: serializeExpense(created, {
+      expense: await serializeExpenseWithReceipt(created, {
         category,
         createdBy: user,
         paidBy: paidByUser,
@@ -146,7 +146,7 @@ export const listExpenses: RequestHandler = asyncHandler(async (request, respons
   const totalPages = Math.ceil(total / query.limit);
 
   return sendSuccess(response, 'Expenses loaded.', {
-    expenses: expenses.map((expense) => serializeExpense(expense)),
+    expenses: await Promise.all(expenses.map((expense) => serializeExpenseWithReceipt(expense))),
     pagination: {
       page: query.page,
       limit: query.limit,
@@ -167,7 +167,9 @@ export const getExpense: RequestHandler = asyncHandler(async (request, response)
   }).populate(POPULATE_EXPENSES);
   if (!expense) throw new AppError('Expense not found.', 404);
 
-  return sendSuccess(response, 'Expense loaded.', { expense: serializeExpense(expense) });
+  return sendSuccess(response, 'Expense loaded.', {
+    expense: await serializeExpenseWithReceipt(expense),
+  });
 });
 
 export const updateExpense: RequestHandler = asyncHandler(async (request, response) => {
@@ -190,7 +192,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
     expenseDate?: string;
     description?: string;
     notes?: string;
-    receipt?: { url: string; publicId: string } | null;
   };
   const before = toPlain(expense);
   const existingCategoryId = idOf(before.categoryId);
@@ -235,7 +236,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
   if (input.expenseDate !== undefined) updates.expenseDate = new Date(input.expenseDate);
   if (input.description !== undefined) updates.description = input.description;
   if (input.notes !== undefined) updates.notes = input.notes;
-  if (Object.hasOwn(input, 'receipt')) updates.receipt = input.receipt;
 
   const auditId = new Types.ObjectId();
   const beforeSnapshot = expenseSnapshot(before);
@@ -276,7 +276,7 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
   );
 
   return sendSuccess(response, 'Expense updated.', {
-    expense: serializeExpense(updated, {
+    expense: await serializeExpenseWithReceipt(updated, {
       ...(category ? { category } : {}),
       ...(paidByUser ? { paidBy: paidByUser } : {}),
     }),
@@ -335,6 +335,79 @@ export const deleteExpense: RequestHandler = asyncHandler(async (request, respon
   return sendSuccess(response, 'Expense deleted.', {
     expenseId: request.params.id,
     isDeleted: true,
+  });
+});
+
+export const uploadExpenseReceipt: RequestHandler = asyncHandler(async (request, response) => {
+  const user = requireUser(request);
+  const familyId = requireFamilyId(request);
+  const expense = await ExpenseModel.findOne({
+    _id: request.params.id,
+    familyId,
+    isDeleted: false,
+  });
+  if (!expense) throw new AppError('Expense not found.', 404);
+  assertCanManageExpense(request, expense);
+
+  const file = validateImageUpload(request);
+  const asset = await uploadMemoryFile(file, `families/${familyId}/receipts`);
+  const before = toPlain(expense);
+  const previous = before.receipt;
+  const updated = await ExpenseModel.findOneAndUpdate(
+    { _id: request.params.id, familyId, isDeleted: false },
+    { $set: { receipt: asset } },
+    { new: true, runValidators: true },
+  ).populate(POPULATE_EXPENSES);
+  if (!updated) {
+    await deleteCloudinaryAsset(asset);
+    throw new AppError('Expense not found.', 404);
+  }
+  await AuditLogModel.create({
+    familyId,
+    userId: user._id,
+    action: 'expense_receipt_updated',
+    entityType: 'Expense',
+    entityId: expense._id,
+    before: { receipt: before.receipt ?? null },
+    after: { receipt: asset },
+  });
+  if (isStoredAsset(previous)) await deleteCloudinaryAsset(previous);
+  return sendSuccess(response, 'Expense receipt uploaded.', {
+    expense: await serializeExpenseWithReceipt(updated),
+  });
+});
+
+export const deleteExpenseReceipt: RequestHandler = asyncHandler(async (request, response) => {
+  const user = requireUser(request);
+  const familyId = requireFamilyId(request);
+  const expense = await ExpenseModel.findOne({
+    _id: request.params.id,
+    familyId,
+    isDeleted: false,
+  });
+  if (!expense) throw new AppError('Expense not found.', 404);
+  assertCanManageExpense(request, expense);
+
+  const before = toPlain(expense);
+  const previous = before.receipt;
+  const updated = await ExpenseModel.findOneAndUpdate(
+    { _id: request.params.id, familyId, isDeleted: false },
+    { $unset: { receipt: 1 } },
+    { new: true, runValidators: true },
+  ).populate(POPULATE_EXPENSES);
+  if (!updated) throw new AppError('Expense not found.', 404);
+  await AuditLogModel.create({
+    familyId,
+    userId: user._id,
+    action: 'expense_receipt_deleted',
+    entityType: 'Expense',
+    entityId: expense._id,
+    before: { receipt: before.receipt ?? null },
+    after: { receipt: null },
+  });
+  if (isStoredAsset(previous)) await deleteCloudinaryAsset(previous);
+  return sendSuccess(response, 'Expense receipt removed.', {
+    expense: await serializeExpenseWithReceipt(updated),
   });
 });
 
@@ -431,7 +504,7 @@ function serializeExpense(
     description: expense.description ?? null,
     paymentMethod: expense.paymentMethod,
     expenseDate: asIsoString(expense.expenseDate),
-    receipt: expense.receipt ?? null,
+    receipt: expense.receipt ? serializeReceiptMetadata(expense.receipt) : null,
     notes: expense.notes ?? null,
     isDeleted: expense.isDeleted,
     deletedAt: expense.deletedAt ? asIsoString(expense.deletedAt) : null,
@@ -439,6 +512,50 @@ function serializeExpense(
     createdAt: expense.createdAt ? asIsoString(expense.createdAt) : null,
     updatedAt: expense.updatedAt ? asIsoString(expense.updatedAt) : null,
   };
+}
+
+async function serializeExpenseWithReceipt(
+  value: unknown,
+  overrides: { category?: unknown; paidBy?: unknown; createdBy?: unknown } = {},
+) {
+  const result = serializeExpense(value, overrides);
+  const receipt = toPlain(toPlain(value).receipt);
+  if (!isStoredAsset(receipt)) return { ...result, receipt: null };
+  const asset = {
+    publicId: String(receipt.publicId),
+    resourceType: receipt.resourceType,
+    format: String(receipt.format),
+    bytes: Number(receipt.bytes),
+  };
+  return {
+    ...result,
+    receipt: {
+      format: asset.format,
+      bytes: asset.bytes,
+      url: await getSignedAssetUrl(asset),
+      thumbnailUrl: await getSignedAssetUrl(asset, true),
+    },
+  };
+}
+
+function serializeReceiptMetadata(value: unknown) {
+  const receipt = toPlain(value);
+  return {
+    publicId: receipt.publicId,
+    resourceType: receipt.resourceType,
+    format: receipt.format,
+    bytes: receipt.bytes,
+  };
+}
+
+function isStoredAsset(value: unknown): value is {
+  publicId: string;
+  resourceType: 'image' | 'raw';
+  format: string;
+  bytes: number;
+} {
+  const receipt = toPlain(value);
+  return Boolean(receipt.publicId && receipt.resourceType && receipt.format);
 }
 
 function serializeUser(value: unknown) {

@@ -132,6 +132,13 @@ export const componentSizes = {
   dashboardCategoryIcon: 40,
   dashboardPercentWidth: 40,
   dashboardMemberRowHeight: 48,
+  documentThumbnailHeight: 112,
+  documentTitleHeight: 44,
+  documentPreviewHeight: 224,
+  expiryDateButtonWidth: 132,
+  receiptPreview: 56,
+  receiptDetailHeight: 180,
+  documentDetailHeight: 320,
   skeletonRow: 64,
   tab: 11,
 } as const;

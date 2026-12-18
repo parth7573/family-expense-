@@ -1,6 +1,7 @@
 import type {
   CategoryColorKey,
   CategoryIconKey,
+  FamilyDocumentType,
   FamilyRole,
   PaymentMethod,
 } from '@family-expense-manager/shared';
@@ -70,13 +71,55 @@ export interface Expense {
   description: string | null;
   paymentMethod: PaymentMethod;
   expenseDate: string;
-  receipt: { url?: string; publicId?: string } | null;
+  receipt: ExpenseReceipt | null;
   notes: string | null;
   isDeleted: boolean;
   deletedAt: string | null;
   deletedBy: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+export interface ExpenseReceipt {
+  url: string;
+  thumbnailUrl: string;
+  format: string;
+  bytes: number;
+}
+
+export interface FamilyDocumentImage {
+  url?: string;
+  thumbnailUrl: string | null;
+  format: string;
+  bytes: number;
+}
+
+export interface FamilyDocument {
+  id: string;
+  title: string;
+  type: FamilyDocumentType;
+  image: FamilyDocumentImage;
+  notes: string | null;
+  expiryDate: string | null;
+  expiryStatus: 'expired' | 'expiring' | null;
+  reminderEnabled: boolean;
+  uploadedBy: { id: string; name: string; profileImage: string | null };
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface DocumentPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface FamilyDocumentListResponse {
+  documents: FamilyDocument[];
+  pagination: DocumentPagination;
 }
 
 export interface ExpensePagination {

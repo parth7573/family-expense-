@@ -21,6 +21,17 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["@react-native-community/datetimepicker"]
+    "plugins": [
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Family Expense Manager to choose images for family documents and expense receipts.",
+          "cameraPermission": "Allow Family Expense Manager to take photos of family documents and expense receipts.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-sharing"
+    ]
   }
 }

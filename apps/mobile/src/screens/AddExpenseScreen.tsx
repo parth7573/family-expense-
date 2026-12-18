@@ -26,12 +26,19 @@ import {
   AppTextInput,
   HeaderHero,
   PrimaryButton,
+  ReceiptPicker,
   ScreenContainer,
   SecondaryButton,
   TextButton,
 } from '../components/ui';
 import { createCategory } from '../services/api/categories';
-import { createExpense, getExpense, updateExpense } from '../services/api/expenses';
+import {
+  createExpense,
+  deleteExpenseReceipt,
+  getExpense,
+  updateExpense,
+  uploadExpenseReceipt,
+} from '../services/api/expenses';
 import type { CreateCategoryInput, ExpenseCategory } from '../services/api/types';
 import { useCategories } from '../hooks/useCategories';
 import { useAuth } from '../store/AuthContext';
@@ -47,6 +54,7 @@ import {
 import { formatPaise, formatRupeeInput, parseRupeesToPaise } from '../utils/currency';
 import { friendlyError } from '../utils/friendlyError';
 import { formatExpenseDate, getExpenseCategoryLabel } from '../utils/expensePresentation';
+import type { PickedDocumentFile } from '../utils/documentFiles';
 
 interface AddExpenseFormProps {
   expenseId?: string;
@@ -74,6 +82,12 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [expenseDate, setExpenseDate] = useState(new Date());
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [notes, setNotes] = useState('');
+  const [receiptFile, setReceiptFile] = useState<PickedDocumentFile | null>(null);
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptRemoved, setReceiptRemoved] = useState(false);
+  const [hasPersistedReceipt, setHasPersistedReceipt] = useState(false);
+  const [createdExpenseId, setCreatedExpenseId] = useState('');
+  const [receiptUploadProgress, setReceiptUploadProgress] = useState<number | null>(null);
   const [moreDetailsVisible, setMoreDetailsVisible] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [paidByPickerVisible, setPaidByPickerVisible] = useState(false);
@@ -134,6 +148,9 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         setExpenseDate(new Date(expense.expenseDate));
         setPaymentMethod(expense.paymentMethod);
         setNotes(expense.notes ?? '');
+        setReceiptUrl(expense.receipt?.thumbnailUrl ?? expense.receipt?.url ?? null);
+        setHasPersistedReceipt(Boolean(expense.receipt));
+        setReceiptRemoved(false);
       })
       .catch((loadError: unknown) => {
         if (active) setError(friendlyError(loadError, t));
@@ -208,30 +225,57 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         expenseDate: expenseDate.toISOString(),
         notes: notes.trim(),
       };
-      if (expenseId) {
+      let targetExpenseId = expenseId ?? createdExpenseId;
+      if (!targetExpenseId) {
+        const created = await createExpense(values);
+        targetExpenseId = created.id;
+        setCreatedExpenseId(created.id);
+        originalCategoryId.current = selectedCategoryId;
+      } else {
         const { categoryId, ...sameCategoryValues } = values;
         const updateValues =
           selectedCategoryId === originalCategoryId.current
             ? sameCategoryValues
             : { ...values, categoryId };
-        await updateExpense(expenseId, updateValues);
-        showSuccess(t('expenses.expenseUpdated'));
-      } else {
-        await createExpense(values);
-        setAmountInput('');
-        setSelectedCategoryId('');
-        setTitle('');
-        setPaidById(user?.id ?? '');
-        setExpenseDate(new Date());
-        setPaymentMethod('cash');
-        setNotes('');
-        setMoreDetailsVisible(false);
-        showSuccess(t('expenses.expenseAdded'));
+        await updateExpense(targetExpenseId, updateValues);
       }
+
+      if (receiptFile) {
+        setReceiptUploadProgress(0);
+        const receipt = await uploadExpenseReceipt(
+          targetExpenseId,
+          { uri: receiptFile.uri, name: receiptFile.name, type: receiptFile.type },
+          setReceiptUploadProgress,
+        );
+        setReceiptUrl(receipt.thumbnailUrl);
+        setHasPersistedReceipt(true);
+        setReceiptFile(null);
+        setReceiptRemoved(false);
+      } else if (receiptRemoved && hasPersistedReceipt) {
+        await deleteExpenseReceipt(targetExpenseId);
+        setReceiptUrl(null);
+        setHasPersistedReceipt(false);
+        setReceiptRemoved(false);
+      }
+      setCreatedExpenseId('');
+      setAmountInput('');
+      setSelectedCategoryId('');
+      setTitle('');
+      setPaidById(user?.id ?? '');
+      setExpenseDate(new Date());
+      setPaymentMethod('cash');
+      setNotes('');
+      setReceiptFile(null);
+      setReceiptUrl(null);
+      setReceiptRemoved(false);
+      setHasPersistedReceipt(false);
+      setMoreDetailsVisible(false);
+      showSuccess(t(expenseId ? 'expenses.expenseUpdated' : 'expenses.expenseAdded'));
       onSaved?.();
     } catch (saveError) {
       setError(friendlyError(saveError, t));
     } finally {
+      setReceiptUploadProgress(null);
       setSaving(false);
     }
   };
@@ -436,16 +480,22 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                       style={styles.notesInput}
                       maxLength={1000}
                     />
-                    <View style={styles.receiptPlaceholder}>
-                      <MaterialCommunityIcons
-                        name="camera-outline"
-                        size={22}
-                        color={appColors.secondaryText}
-                      />
-                      <Text style={styles.secondaryText} numberOfLines={1}>
-                        {t('expenses.receiptComingSoon')}
-                      </Text>
-                    </View>
+                    <ReceiptPicker
+                      uri={receiptFile?.uri ?? receiptUrl}
+                      progress={receiptUploadProgress}
+                      disabled={saving}
+                      onPick={(picked) => {
+                        setReceiptFile(picked);
+                        setReceiptUrl(picked.uri);
+                        setReceiptRemoved(false);
+                      }}
+                      onRemove={() => {
+                        setReceiptFile(null);
+                        setReceiptUrl(null);
+                        setReceiptRemoved(true);
+                      }}
+                      onError={setError}
+                    />
                   </AppCard>
                 ) : null}
               </View>
