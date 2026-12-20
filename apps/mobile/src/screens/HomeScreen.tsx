@@ -1,45 +1,49 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { BarChart, type barDataItem } from 'react-native-gifted-charts';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { IconButton, ProgressBar, Snackbar, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import type { MainTabParamList } from '../navigation/types';
 import {
+  AmountText,
   AppCard,
   Avatar,
+  Chip,
   EmptyState,
-  ExpenseRow,
-  HeaderHero,
+  HeroHeader,
+  IconCircle,
+  ListRow,
   PrimaryButton,
-  ScreenContainer,
-  SectionTitle,
+  ProgressBar,
+  QuickActionsCard,
+  SectionHeader,
   SkeletonPlaceholder,
+  TrendChip,
 } from '../components/ui';
-import { useDashboard } from '../hooks/useDashboard';
 import { useBudget } from '../hooks/useBudget';
+import { useDashboard } from '../hooks/useDashboard';
+import { useReports } from '../hooks/useReports';
 import type {
-  BudgetStatus,
   DashboardCategoryTotal,
   DashboardMemberTotal,
   DashboardRecentExpense,
-  FamilyBudget,
 } from '../services/api/types';
 import { useAuth } from '../store/AuthContext';
 import {
   appColors,
+  avatarSizes,
   componentSizes,
   dashboardLayout,
-  dashboardTypeScale,
   iconSizes,
   radii,
-  shadows,
   spacing,
+  typography,
 } from '../theme/theme';
-import { formatPaise, formatShortRupees } from '../utils/currency';
+import { formatPaise } from '../utils/currency';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Home'>;
 type PastelTint = 'lavender' | 'peach' | 'mint' | 'sky' | 'butter' | 'rose';
@@ -49,11 +53,12 @@ const memberTints: PastelTint[] = ['mint', 'lavender', 'peach', 'sky', 'butter',
 export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<Props['navigation']>();
+  const insets = useSafeAreaInsets();
+  const scrollY = useRef(new Animated.Value(0)).current;
   const { user, family } = useAuth();
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-  const [chartMessage, setChartMessage] = useState('');
-  const { summary, monthlyTrend, loading, error, refresh } = useDashboard(
+  const { summary, extras, loading, error, refresh } = useDashboard(
     selectedMonth.month,
     selectedMonth.year,
   );
@@ -62,16 +67,24 @@ export function HomeScreen() {
     loading: budgetLoading,
     error: budgetError,
     refresh: refreshBudget,
-  } = useBudget(currentMonth.month, currentMonth.year);
+  } = useBudget(selectedMonth.month, selectedMonth.year);
+  const {
+    monthly,
+    loading: reportLoading,
+    error: reportError,
+    refresh: refreshReport,
+  } = useReports(selectedMonth.month, selectedMonth.year, 'monthly');
   const locale = getLocale(i18n.language);
-  const refreshAll = useCallback(() => {
-    refresh();
-    refreshBudget();
-  }, [refresh, refreshBudget]);
   const currentMonthLabel = formatMonth(selectedMonth.month, selectedMonth.year, locale);
   const canGoForward =
     selectedMonth.year < currentMonth.year ||
     (selectedMonth.year === currentMonth.year && selectedMonth.month < currentMonth.month);
+
+  const refreshAll = useCallback(() => {
+    refresh();
+    refreshBudget();
+    refreshReport();
+  }, [refresh, refreshBudget, refreshReport]);
 
   const openHistory = useCallback(
     (filter?: { categoryId?: string; memberId?: string }) => {
@@ -94,450 +107,521 @@ export function HomeScreen() {
     });
   };
 
-  const categoryRows = useMemo(() => {
-    const categories = summary?.byCategory ?? [];
-    if (categories.length <= 5) return categories.map((category) => ({ category }));
-    const topCategories = categories.slice(0, 5).map((category) => ({ category }));
-    const others: DashboardCategoryTotal = {
-      categoryId: 'others',
-      name: t('dashboard.others'),
-      translationKey: null,
-      icon: 'dots-horizontal-circle-outline',
-      color: 'lavender',
-      totalPaise: categories.slice(5).reduce((total, category) => total + category.totalPaise, 0),
-      count: categories.slice(5).reduce((total, category) => total + category.count, 0),
-      percent: categories.slice(5).reduce((total, category) => total + category.percent, 0),
-    };
-    return [...topCategories, { category: others }];
-  }, [summary?.byCategory, t]);
-
-  const monthlyChartData = useMemo<barDataItem[]>(
-    () =>
-      monthlyTrend.map((point) => ({
-        value: point.totalPaise / 100,
-        label: formatShortMonth(point.month, point.year, locale),
-        frontColor: appColors.primary,
-        onPress: () => setChartMessage(formatPaise(point.totalPaise, locale)),
-      })),
-    [locale, monthlyTrend],
-  );
-
-  const dailyChartData = useMemo<barDataItem[]>(
-    () =>
-      (summary?.dailyTotals ?? []).map((point, index) => ({
-        value: point.totalPaise / 100,
-        label: index % 5 === 0 ? (index + 1).toLocaleString(locale) : '',
-        frontColor: appColors.primary,
-        onPress: () => setChartMessage(formatPaise(point.totalPaise, locale)),
-      })),
-    [locale, summary?.dailyTotals],
-  );
-
-  const openRecentExpense = useCallback(
-    (expense: DashboardRecentExpense) => {
-      navigation.navigate('TransactionsStack', {
-        screen: 'ExpenseDetail',
-        params: { expenseId: expense.id },
-      });
+  const actions = [
+    {
+      label: t('dashboard.addExpenseAction'),
+      icon: 'plus-circle-outline' as const,
+      onPress: () => navigation.navigate('AddExpense'),
     },
-    [navigation],
-  );
+    {
+      label: t('dashboard.documentsAction'),
+      icon: 'folder-outline' as const,
+      onPress: () =>
+        navigation.navigate('ProfileStack', { screen: 'FamilyDocuments' }),
+    },
+    {
+      label: t('dashboard.reportsAction'),
+      icon: 'chart-box-outline' as const,
+      onPress: () => navigation.navigate('Reports'),
+    },
+    {
+      label: t('dashboard.budgetAction'),
+      icon: 'wallet-outline' as const,
+      onPress: () =>
+        navigation.navigate('ProfileStack', {
+          screen: 'Budget',
+          params: { month: selectedMonth.month, year: selectedMonth.year },
+        }),
+    },
+  ];
+
+  const reportInsight = monthly?.insights[0];
+  const addedToday = new Set(extras?.addedTodayUserIds ?? []);
+  const miniHeaderOpacity = scrollY.interpolate({
+    inputRange: [70, 150],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const miniHeaderTranslateY = scrollY.interpolate({
+    inputRange: [70, 150],
+    outputRange: [-8, 0],
+    extrapolate: 'clamp',
+  });
+  const miniAmount =
+    summary ? formatPaise(summary.monthTotalPaise, locale) : '—';
 
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero
-        title={t('dashboard.greeting', { name: user?.name ?? '' })}
-        subtitle={family?.family.name}
-        meta={
-          <View style={styles.heroMeta}>
-            <Text style={styles.heroEyebrow}>{t('dashboard.thisMonth')}</Text>
-            <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
-              {summary ? formatPaise(summary.monthTotalPaise, locale) : '—'}
-            </Text>
-            {summary?.percentChange !== null &&
-            summary?.percentChange !== undefined &&
-            summary.monthTransactionCount > 0 ? (
-              <View
-                style={[
-                  styles.changeChip,
-                  summary.percentChange < 0 ? styles.changeDown : styles.changeUp,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={summary.percentChange < 0 ? 'arrow-down' : 'arrow-up'}
-                  size={iconSizes.small}
-                  color={summary.percentChange < 0 ? appColors.success : appColors.danger}
-                />
-                <Text
-                  style={[
-                    styles.changeText,
-                    summary.percentChange < 0 ? styles.changeDownText : styles.changeUpText,
-                  ]}
-                >
-                  {t('dashboard.changeVsLastMonth', {
-                    percent: Math.abs(summary.percentChange).toLocaleString(locale, {
-                      maximumFractionDigits: 0,
-                    }),
-                  })}
-                </Text>
-              </View>
-            ) : null}
-            <View style={styles.monthSwitcher}>
-              <IconButton
-                icon="chevron-left"
-                size={iconSizes.medium}
-                accessibilityLabel={t('common.previousMonth')}
-                onPress={() => changeMonth(-1)}
-                style={styles.monthButton}
-                iconColor={appColors.surface}
-              />
-              <Text style={styles.monthLabel} numberOfLines={1}>
-                {currentMonthLabel}
-              </Text>
-              <IconButton
-                icon="chevron-right"
-                size={iconSizes.medium}
-                accessibilityLabel={t('common.nextMonth')}
-                disabled={!canGoForward}
-                onPress={() => changeMonth(1)}
-                style={styles.monthButton}
-                iconColor={appColors.surface}
-              />
-            </View>
-          </View>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safe}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.miniHeader,
+          {
+            top: insets.top + spacing.xs,
+            opacity: miniHeaderOpacity,
+            transform: [{ translateY: miniHeaderTranslateY }],
+          },
+        ]}
+      >
+        <Text style={styles.miniTitle} numberOfLines={1}>
+          {t('dashboard.greeting', { name: user?.name ?? '' })}
+        </Text>
+        <Text style={styles.miniAmount} numberOfLines={1}>
+          {miniAmount}
+        </Text>
+      </Animated.View>
+      <Animated.ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false },
+        )}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && Boolean(summary)}
+            onRefresh={refreshAll}
+            tintColor={appColors.primary}
+          />
         }
       >
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading && Boolean(summary)}
-              onRefresh={refreshAll}
-              tintColor={appColors.primary}
-            />
-          }
-        >
-          {error ? (
-            <View style={styles.errorBlock}>
-              <Text style={styles.errorText}>{error}</Text>
-              <PrimaryButton label={t('common.retry')} onPress={refreshAll} />
-            </View>
-          ) : null}
-
-          <SectionTitle
-            title={t('dashboard.quickStats')}
-            titleStyle={styles.dashboardSectionTitle}
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder lines={2} />
-          ) : summary ? (
-            <View style={styles.quickStats}>
-              <QuickStat
-                label={t('dashboard.today')}
-                value={formatPaise(summary.todayTotalPaise, locale)}
-              />
-              <QuickStat
-                label={t('dashboard.transactionsThisMonth')}
-                value={summary.monthTransactionCount.toLocaleString(locale)}
-              />
-              <QuickStat
-                label={t('dashboard.allTimeTotal')}
-                value={formatPaise(summary.totalAllTimePaise, locale)}
-              />
-            </View>
-          ) : null}
-
+      <HeroHeader
+        title={t('dashboard.greeting', { name: user?.name ?? '' })}
+        subtitle={family?.family.name}
+        scrollY={scrollY}
+        rightAction={
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('app.profile')}
             onPress={() =>
-              navigation.navigate('ProfileStack', { screen: 'FamilyDocuments' })
+              navigation.navigate('ProfileStack', { screen: 'ProfileHome' })
             }
-            style={styles.documentsShortcut}
+            style={styles.profileAction}
           >
             <MaterialCommunityIcons
-              name="folder-lock-outline"
-              size={iconSizes.large}
-              color={appColors.primary}
-            />
-            <View style={styles.documentsShortcutCopy}>
-              <Text style={styles.documentsShortcutTitle}>{t('documents.title')}</Text>
-              <Text style={styles.documentsShortcutSubtitle} numberOfLines={2}>
-                {t('documents.shortcutSubtitle')}
-              </Text>
-            </View>
-            <MaterialCommunityIcons
-              name="chevron-right"
+              name="account-circle-outline"
               size={iconSizes.medium}
-              color={appColors.secondaryText}
+              color={appColors.surface}
             />
           </Pressable>
-
-          {!budgetLoading && !budgetError && (budget?.budget || family?.role === 'admin') ? (
+        }
+      >
+        <View style={styles.heroSummary}>
+          <View style={styles.monthSwitcher}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t('common.previousMonth')}
+              onPress={() => changeMonth(-1)}
+              style={styles.monthButton}
+            >
+              <MaterialCommunityIcons
+                name="chevron-left"
+                size={iconSizes.medium}
+                color={appColors.surface}
+              />
+            </Pressable>
+            <Text style={styles.monthLabel} numberOfLines={2}>
+              {currentMonthLabel}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.nextMonth')}
+              disabled={!canGoForward}
+              onPress={() => changeMonth(1)}
+              style={[styles.monthButton, !canGoForward && styles.disabledButton]}
+            >
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={iconSizes.medium}
+                color={appColors.surface}
+              />
+            </Pressable>
+          </View>
+          <Text style={styles.heroEyebrow}>{t('dashboard.thisMonth')}</Text>
+          {summary ? (
+            <AmountText
+              amountPaise={summary.monthTotalPaise}
+              locale={locale}
+              size="large"
+              color={appColors.surface}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            />
+          ) : (
+            <Text style={styles.heroAmount} numberOfLines={1}>
+              —
+            </Text>
+          )}
+          {summary?.percentChange !== null && summary?.percentChange !== undefined ? (
+            <TrendChip
+              percentChange={summary.percentChange}
+              label={t('dashboard.changeVsLastMonth', {
+                percent: Math.abs(summary.percentChange).toLocaleString(locale, {
+                  maximumFractionDigits: 0,
+                }),
+              })}
+            />
+          ) : null}
+        </View>
+      </HeroHeader>
+      <View style={styles.body}>
+        <QuickActionsCard
+          actions={actions}
+          title={t('dashboard.quickActions')}
+          style={styles.quickActionsOverlap}
+        />
+
+        {error || budgetError ? (
+          <AppCard>
+            <Text style={styles.errorText}>{error || budgetError}</Text>
+            <PrimaryButton label={t('common.retry')} onPress={refreshAll} />
+          </AppCard>
+        ) : null}
+
+        {!budgetLoading && budget?.budget ? (
+          <SafeToSpendCard
+            amountPaise={extras?.safeToSpendPaise ?? 0}
+            spentPaise={budget.spentPaise}
+            budgetPaise={budget.budget.totalBudgetPaise}
+            percentUsed={budget.percentUsed ?? 0}
+            locale={locale}
+            translate={t}
+            onPress={() =>
+              navigation.navigate('ProfileStack', {
+                screen: 'Budget',
+                params: { month: selectedMonth.month, year: selectedMonth.year },
+              })
+            }
+          />
+        ) : !budgetLoading && family?.role === 'admin' ? (
+          <AppCard>
+            <View style={styles.promptRow}>
+              <IconCircle icon="wallet-plus-outline" backgroundColor={appColors.butter} />
+              <View style={styles.promptCopy}>
+                <Text style={styles.cardTitle} numberOfLines={2}>
+                  {t('budget.emptyAdminTitle')}
+                </Text>
+                <Text style={styles.mutedText} numberOfLines={2}>
+                  {t('budget.emptyDescription')}
+                </Text>
+              </View>
+            </View>
+            <PrimaryButton
+              label={t('budget.manage')}
               onPress={() =>
                 navigation.navigate('ProfileStack', {
                   screen: 'Budget',
-                  params: { month: currentMonth.month, year: currentMonth.year },
+                  params: { month: selectedMonth.month, year: selectedMonth.year },
                 })
               }
-            >
-              <BudgetCard
-                budget={budget?.budget ?? null}
-                spentPaise={budget?.spentPaise ?? 0}
-                percentUsed={budget?.percentUsed ?? 0}
-                status={budget?.status ?? 'ok'}
-                locale={locale}
-                translate={t}
-              />
-            </Pressable>
-          ) : null}
+            />
+          </AppCard>
+        ) : null}
 
-          <SectionTitle
-            title={t('dashboard.categoryWise')}
-            titleStyle={styles.dashboardSectionTitle}
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder />
-          ) : summary?.monthTransactionCount === 0 ? (
+        {family ? (
+          <AppCard title={t('dashboard.familyPulse')}>
+            <View style={styles.pulseSummary}>
+              <Text style={styles.mutedText} numberOfLines={2}>
+                {t('dashboard.familyPulseCaption', {
+                  active: family.members.filter((member) => addedToday.has(member.userId)).length,
+                  total: family.members.length,
+                })}
+              </Text>
+              {extras?.streakDays ? (
+                <Chip
+                  label={t('dashboard.streakDays', { count: extras.streakDays })}
+                  selected
+                />
+              ) : null}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.memberAvatars}>
+                {family.members.map((member, index) => {
+                  const activeToday = addedToday.has(member.userId);
+                  return (
+                    <View key={member.memberId} style={styles.pulseMember}>
+                      <View
+                        style={[
+                          styles.avatarRing,
+                          {
+                            borderColor: activeToday ? appColors.success : appColors.border,
+                          },
+                        ]}
+                      >
+                        <Avatar
+                          name={member.name}
+                          imageUri={member.profileImage}
+                          size="sm"
+                          tint={memberTints[index % memberTints.length]}
+                        />
+                      </View>
+                      <Text style={styles.avatarName} numberOfLines={1}>
+                        {member.name}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </AppCard>
+        ) : null}
+
+        {extras?.upcomingDocuments.length ? (
+          <AppCard title={t('dashboard.upcomingDocuments')}>
+            {extras.upcomingDocuments.slice(0, 3).map((document) => (
+              <ListRow
+                key={document.id}
+                icon="file-clock-outline"
+                iconBackgroundColor={appColors.butter}
+                title={document.title}
+                subtitle={getDueLabel(document.daysLeft, t)}
+                onPress={() =>
+                  navigation.navigate('ProfileStack', {
+                    screen: 'DocumentDetail',
+                    params: { documentId: document.id },
+                  })
+                }
+              />
+            ))}
+          </AppCard>
+        ) : loading && !extras ? (
+          <AppCard title={t('dashboard.upcomingDocuments')}>
+            <SkeletonPlaceholder lines={2} />
+          </AppCard>
+        ) : null}
+
+        {reportInsight ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Reports')}
+          >
+            <AppCard title={t('dashboard.reportInsight')}>
+              <View style={styles.insightRow}>
+                <IconCircle icon="lightbulb-on-outline" backgroundColor={appColors.butter} />
+                <Text style={styles.insightText} numberOfLines={3}>
+                  {t(`reports.insights.${reportInsight.key}`, reportInsight.params)}
+                </Text>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={iconSizes.medium}
+                  color={appColors.secondaryText}
+                />
+              </View>
+            </AppCard>
+          </Pressable>
+        ) : reportLoading ? (
+          <AppCard title={t('dashboard.reportInsight')}>
+            <SkeletonPlaceholder lines={2} />
+          </AppCard>
+        ) : reportError ? (
+          <AppCard>
+            <Text style={styles.errorText}>{reportError}</Text>
+            <PrimaryButton label={t('common.retry')} onPress={refreshReport} />
+          </AppCard>
+        ) : null}
+
+        <SectionHeader title={t('dashboard.quickStats')} />
+        {loading && !summary ? (
+          <AppCard>
+            <SkeletonPlaceholder lines={2} />
+          </AppCard>
+        ) : summary ? (
+          <AppCard style={styles.statsCard}>
+            <View style={styles.statsColumn}>
+              <Text style={styles.statsLabel} numberOfLines={1}>
+                {t('dashboard.today')}
+              </Text>
+              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatPaise(summary.todayTotalPaise, locale)}
+              </Text>
+            </View>
+            <View style={styles.statsColumn}>
+              <Text style={styles.statsLabel} numberOfLines={1}>
+                {t('dashboard.entries')}
+              </Text>
+              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
+                {summary.monthTransactionCount.toLocaleString(locale)}
+              </Text>
+            </View>
+            <View style={styles.statsColumn}>
+              <Text style={styles.statsLabel} numberOfLines={1}>
+                {t('dashboard.allTimeTotal')}
+              </Text>
+              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatPaise(summary.totalAllTimePaise, locale)}
+              </Text>
+            </View>
+          </AppCard>
+        ) : (
+          <AppCard>
+            <EmptyState title={t('dashboard.noExpensesMonth')} />
+          </AppCard>
+        )}
+
+        <SectionHeader title={t('dashboard.categoryWise')} />
+        {loading && !summary ? (
+          <AppCard>
+            <SkeletonPlaceholder lines={3} />
+          </AppCard>
+        ) : summary?.byCategory.length ? (
+          <AppCard>
+            {summary.byCategory.slice(0, 5).map((category) => (
+              <CategorySpendRow
+                key={category.categoryId}
+                category={category}
+                totalPaise={summary.monthTotalPaise}
+                locale={locale}
+                label={getCategoryLabel(category, t)}
+                onPress={() => openHistory({ categoryId: category.categoryId })}
+              />
+            ))}
+          </AppCard>
+        ) : (
+          <AppCard>
             <EmptyState
               title={t('dashboard.noExpensesMonth')}
               description={t('dashboard.noExpensesMonthHint')}
             />
-          ) : summary ? (
-            <AppCard style={styles.sectionCard}>
-              {categoryRows.map(({ category }) => (
-                <CategoryRow
-                  key={category.categoryId}
-                  category={category}
-                  totalPaise={summary.monthTotalPaise}
-                  locale={locale}
-                  label={
-                    category.translationKey
-                      ? t(`expenseCategories.${category.translationKey}`)
-                      : category.name
+          </AppCard>
+        )}
+
+        <SectionHeader title={t('dashboard.paidBy')} />
+        {loading && !summary ? (
+          <AppCard>
+            <SkeletonPlaceholder lines={3} />
+          </AppCard>
+        ) : summary?.byMember.length ? (
+          <AppCard>
+            {summary.byMember.map((member, index) => (
+              <MemberSpendRow
+                key={member.userId}
+                member={member}
+                tint={memberTints[index % memberTints.length]}
+                locale={locale}
+                onPress={() => openHistory({ memberId: member.userId })}
+              />
+            ))}
+          </AppCard>
+        ) : (
+          <AppCard>
+            <EmptyState title={t('dashboard.noExpensesMonth')} />
+          </AppCard>
+        )}
+
+        <SectionHeader
+          title={t('dashboard.recentTransactions')}
+          actionLabel={t('dashboard.seeAll')}
+          onAction={() => openHistory()}
+        />
+        {loading && !summary ? (
+          <AppCard>
+            <SkeletonPlaceholder lines={4} />
+          </AppCard>
+        ) : summary?.recent.length ? (
+          <AppCard>
+            {summary.recent.slice(0, 5).map((expense, index) => (
+              <View key={expense.id}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <ListRow
+                  icon={expense.category?.icon ?? 'receipt-text-outline'}
+                  iconBackgroundColor={
+                    expense.category
+                      ? appColors[expense.category.color]
+                      : appColors.surfaceVariant
+                  }
+                  title={expense.title}
+                  subtitle={getRecentSubtitle(expense, t)}
+                  right={
+                    <AmountText
+                      amountPaise={expense.amountPaise}
+                      locale={locale}
+                      size="small"
+                    />
                   }
                   onPress={() =>
-                    category.categoryId === 'others'
-                      ? openHistory()
-                      : openHistory({ categoryId: category.categoryId })
+                    navigation.navigate('TransactionsStack', {
+                      screen: 'ExpenseDetail',
+                      params: { expenseId: expense.id },
+                    })
                   }
                 />
-              ))}
-            </AppCard>
-          ) : null}
-
-          <SectionTitle
-            title={t('dashboard.memberWise')}
-            titleStyle={styles.dashboardSectionTitle}
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder />
-          ) : summary && summary.byMember.length > 0 ? (
-            <AppCard style={styles.sectionCard}>
-              <Text style={styles.sectionEyebrow}>{t('dashboard.paidBy')}</Text>
-              {summary.byMember.map((member, index) => (
-                <MemberRow
-                  key={member.userId}
-                  member={member}
-                  tint={memberTints[index % memberTints.length]}
-                  locale={locale}
-                  paidByLabel={t('dashboard.paidBy')}
-                  onPress={() => openHistory({ memberId: member.userId })}
-                />
-              ))}
-            </AppCard>
-          ) : summary ? (
+              </View>
+            ))}
+          </AppCard>
+        ) : (
+          <AppCard>
             <EmptyState title={t('dashboard.noExpensesMonth')} />
-          ) : null}
-
-          <SectionTitle
-            title={t('dashboard.monthlyTrend')}
-            titleStyle={styles.dashboardSectionTitle}
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder lines={3} />
-          ) : (
-            <AppCard style={styles.sectionCard}>
-              {monthlyChartData.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <BarChart
-                    data={monthlyChartData}
-                    height={dashboardLayout.chartHeight}
-                    barWidth={dashboardLayout.monthlyBarWidth}
-                    spacing={dashboardLayout.monthlyBarSpacing}
-                    noOfSections={3}
-                    formatYLabel={(label) => formatShortRupees(Number(label), locale)}
-                    barBorderRadius={radii.small}
-                    xAxisLabelTextStyle={styles.chartLabel}
-                    yAxisTextStyle={styles.chartLabel}
-                    yAxisLabelWidth={componentSizes.chartAxisLabelWidth}
-                  />
-                </ScrollView>
-              ) : (
-                <SkeletonPlaceholder lines={2} />
-              )}
-            </AppCard>
-          )}
-
-          <SectionTitle
-            title={t('dashboard.dailySpending')}
-            titleStyle={styles.dashboardSectionTitle}
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder lines={3} />
-          ) : summary ? (
-            <AppCard style={styles.sectionCard}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <BarChart
-                  data={dailyChartData}
-                  barWidth={getDailyBarWidth(dailyChartData.length)}
-                  width={Math.max(
-                    getDailyBarWidth(dailyChartData.length) + dashboardLayout.dailyBarSpacing,
-                    dailyChartData.length *
-                      (getDailyBarWidth(dailyChartData.length) + dashboardLayout.dailyBarSpacing),
-                  )}
-                  height={dashboardLayout.chartHeight}
-                  spacing={dashboardLayout.dailyBarSpacing}
-                  noOfSections={3}
-                  formatYLabel={(label) => formatShortRupees(Number(label), locale)}
-                  barBorderRadius={radii.small}
-                  xAxisLabelTextStyle={styles.chartLabel}
-                  yAxisTextStyle={styles.chartLabel}
-                  yAxisLabelWidth={componentSizes.chartAxisLabelWidth}
-                />
-              </ScrollView>
-            </AppCard>
-          ) : null}
-
-          <SectionTitle
-            title={t('dashboard.recentTransactions')}
-            titleStyle={styles.dashboardSectionTitle}
-            action={
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => openHistory()}
-                style={styles.seeAllButton}
-              >
-                <Text style={styles.seeAllText}>{t('dashboard.seeAll')}</Text>
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={iconSizes.medium}
-                  color={appColors.primary}
-                />
-              </Pressable>
-            }
-          />
-          {loading && !summary ? (
-            <SkeletonPlaceholder lines={3} />
-          ) : summary?.recent.length ? (
-            <AppCard style={styles.recentCard}>
-              {summary.recent.map((expense, index) => (
-                <View key={expense.id}>
-                  <ExpenseRow
-                    title={expense.title}
-                    subtitle={getRecentSubtitle(expense, t)}
-                    amountPaise={expense.amountPaise}
-                    locale={locale}
-                    icon={expense.category?.icon}
-                    color={expense.category?.color}
-                    onPress={() => openRecentExpense(expense)}
-                  />
-                  {index < summary.recent.length - 1 ? <View style={styles.divider} /> : null}
-                </View>
-              ))}
-            </AppCard>
-          ) : summary ? (
-            <EmptyState title={t('dashboard.noExpensesMonth')} />
-          ) : null}
-        </ScrollView>
-        <Snackbar visible={Boolean(chartMessage)} onDismiss={() => setChartMessage('')}>
-          {chartMessage}
-        </Snackbar>
-      </HeaderHero>
-    </ScreenContainer>
+          </AppCard>
+        )}
+      </View>
+      </Animated.ScrollView>
+    </SafeAreaView>
   );
 }
 
-function QuickStat({ label, value }: { label: string; value: string }) {
-  return (
-    <AppCard style={styles.statCard}>
-      <Text style={styles.statLabel} numberOfLines={2}>
-        {label}
-      </Text>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </AppCard>
-  );
-}
-
-function BudgetCard({
-  budget,
+function SafeToSpendCard({
+  amountPaise,
   spentPaise,
+  budgetPaise,
   percentUsed,
-  status,
   locale,
   translate,
+  onPress,
 }: {
-  budget: FamilyBudget | null;
+  amountPaise: number;
   spentPaise: number;
+  budgetPaise: number;
   percentUsed: number;
-  status: BudgetStatus;
   locale: string;
   translate: TFunction;
+  onPress: () => void;
 }) {
-  const barColor =
-    status === 'exceeded'
+  const statusColor =
+    percentUsed >= 100
       ? appColors.danger
-      : status === 'warning'
+      : percentUsed >= 80
         ? appColors.warning
-        : appColors.primary;
+        : appColors.success;
+  const exceeded = percentUsed >= 100;
+  const exceededByPaise = Math.max(0, spentPaise - budgetPaise);
   return (
-    <AppCard style={styles.budgetCard}>
-      <View style={styles.budgetHeading}>
-        <View style={styles.budgetIcon}>
-          <MaterialCommunityIcons
-            name="wallet-outline"
-            size={iconSizes.medium}
-            color={appColors.primary}
-          />
-        </View>
-        <View style={styles.budgetCopy}>
-          <Text style={styles.budgetTitle} numberOfLines={2}>
-            {translate(budget ? 'budget.title' : 'budget.setPrompt')}
-          </Text>
-          {budget ? (
-            <Text style={styles.budgetAmount} numberOfLines={1}>
-              {formatPaise(spentPaise, locale)} / {formatPaise(budget.totalBudgetPaise, locale)}
-            </Text>
-          ) : null}
-        </View>
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={iconSizes.medium}
-          color={appColors.secondaryText}
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <AppCard title={exceeded ? translate('dashboard.safeToSpend') : translate('dashboard.safeToSpend')}>
+        <Text
+          style={[
+            styles.safeSpendText,
+            exceeded ? styles.exceededText : null,
+          ]}
+          numberOfLines={2}
+        >
+          {exceeded
+            ? translate('dashboard.budgetExceededBy', {
+                amount: formatPaise(exceededByPaise, locale),
+              })
+            : translate('dashboard.safeToSpendToday', {
+                amount: formatPaise(amountPaise, locale),
+              })}
+        </Text>
+        <ProgressBar
+          progress={budgetPaise > 0 ? spentPaise / budgetPaise : 1}
+          color={statusColor}
         />
-      </View>
-      {budget ? (
-        <>
-          <ProgressBar
-            progress={Math.min(percentUsed / 100, 1)}
-            color={barColor}
-            style={styles.budgetProgress}
-          />
-          <Text style={[styles.budgetPercent, { color: barColor }]}>
-            {translate('budget.percentUsed', { percent: percentUsed })}
+        <View style={styles.budgetMeta}>
+          <Text style={styles.mutedText} numberOfLines={2}>
+            {translate('budget.spent')}: {formatPaise(spentPaise, locale)}
           </Text>
-        </>
-      ) : null}
-    </AppCard>
+          <Text style={[styles.budgetPercent, { color: statusColor }]} numberOfLines={1}>
+            {translate('budget.percentUsed', { percent: Math.round(percentUsed) })}
+          </Text>
+        </View>
+      </AppCard>
+    </Pressable>
   );
 }
 
-function CategoryRow({
+function CategorySpendRow({
   category,
   totalPaise,
   locale,
@@ -550,94 +634,88 @@ function CategoryRow({
   label: string;
   onPress: () => void;
 }) {
-  const width = totalPaise > 0 ? `${Math.max(category.percent, 2)}%` : '0%';
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.categoryRow}>
-      <View style={[styles.categoryIcon, { backgroundColor: appColors[category.color] }]}>
-        <MaterialCommunityIcons
-          name={category.icon}
-          size={iconSizes.small}
-          color={appColors.primary}
-        />
-      </View>
-      <View style={styles.categoryCopy}>
-        <View style={styles.categoryTextRow}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
+      <IconCircle
+        icon={category.icon}
+        size={componentSizes.dashboardCategoryIcon}
+        iconSize={iconSizes.small}
+        color={appColors.primary}
+        backgroundColor={appColors[category.color]}
+      />
+      <View style={styles.rowCopy}>
+        <View style={styles.rowTitleLine}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
             {label}
           </Text>
-          <Text style={styles.rowAmount} numberOfLines={1}>
-            {formatPaise(category.totalPaise, locale)}
-          </Text>
+          <AmountText amountPaise={category.totalPaise} locale={locale} size="small" />
         </View>
-        <View style={styles.progressTrack}>
-          <View
-            style={[styles.progressFill, { width, backgroundColor: appColors[category.color] }]}
-          />
-        </View>
+        <ProgressBar
+          progress={totalPaise > 0 ? category.totalPaise / totalPaise : 0}
+          color={appColors[category.color]}
+          height={spacing.xs}
+        />
       </View>
-      <Text style={styles.percentText}>
-        {category.percent.toLocaleString(locale, { maximumFractionDigits: 0 })}%
-      </Text>
     </Pressable>
   );
 }
 
-function MemberRow({
+function MemberSpendRow({
   member,
   tint,
   locale,
-  paidByLabel,
   onPress,
 }: {
   member: DashboardMemberTotal;
   tint: PastelTint;
   locale: string;
-  paidByLabel: string;
   onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.memberRow}>
       <Avatar name={member.name} imageUri={member.avatar} size="sm" tint={tint} />
-      <View style={styles.memberCopy}>
-        <View style={styles.categoryTextRow}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
+      <View style={styles.rowCopy}>
+        <View style={styles.rowTitleLine}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
             {member.name}
           </Text>
-          <Text style={styles.rowAmount} numberOfLines={1}>
-            {formatPaise(member.totalPaise, locale)}
-          </Text>
+          <AmountText amountPaise={member.totalPaise} locale={locale} size="small" />
         </View>
-        <View style={styles.memberMetaRow}>
-          <Text style={styles.memberCount}>
-            {member.count.toLocaleString(locale)} · {paidByLabel}
-          </Text>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${member.percent}%`, backgroundColor: appColors.primary },
-              ]}
-            />
-          </View>
-        </View>
+        <ProgressBar
+          progress={member.percent / 100}
+          color={appColors.primary}
+          height={spacing.xs}
+        />
       </View>
     </Pressable>
   );
 }
 
+function getCategoryLabel(category: DashboardCategoryTotal, translate: TFunction): string {
+  return category.translationKey
+    ? translate(`expenseCategories.${category.translationKey}`)
+    : category.name;
+}
+
 function getRecentSubtitle(expense: DashboardRecentExpense, translate: TFunction): string {
-  const translatedCategory = expense.category?.translationKey
+  const category = expense.category?.translationKey
     ? translate(`expenseCategories.${expense.category.translationKey}`)
     : expense.category?.name;
-  const sameTitle = [expense.category?.name, translatedCategory].some(
+  const sameTitle = [expense.category?.name, category].some(
     (name) => name?.trim().toLocaleLowerCase() === expense.title.trim().toLocaleLowerCase(),
   );
-  return sameTitle || !translatedCategory
+  return sameTitle || !category
     ? translate('expenses.paidByShort', { name: expense.paidBy.name })
     : translate('expenses.paidByWithCategory', {
         name: expense.paidBy.name,
-        category: translatedCategory,
+        category,
       });
+}
+
+function getDueLabel(daysLeft: number, translate: TFunction): string {
+  if (daysLeft === 0) return translate('dashboard.dueToday');
+  if (daysLeft === 1) return translate('dashboard.dueTomorrow');
+  return translate('dashboard.dueInDays', { count: daysLeft });
 }
 
 function getCurrentIstMonth(): { month: number; year: number } {
@@ -660,13 +738,6 @@ function formatMonth(month: number, year: number, locale: string): string {
   }).format(new Date(Date.UTC(year, month - 1, 15)));
 }
 
-function formatShortMonth(month: number, year: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date(Date.UTC(year, month - 1, 15)));
-}
-
 function getLocale(language: string): string {
   const baseLanguage = language.split('-')[0];
   if (baseLanguage === 'hi') return 'hi-IN';
@@ -674,211 +745,118 @@ function getLocale(language: string): string {
   return 'en-IN';
 }
 
-function getDailyBarWidth(count: number): number {
-  return Math.max(
-    dashboardLayout.dailyBarWidth,
-    Math.min(
-      dashboardLayout.monthlyBarWidth,
-      Math.floor(280 / Math.max(count, 1)),
-    ),
-  );
-}
-
 const styles = StyleSheet.create({
-  heroMeta: { gap: spacing.sm },
-  heroEyebrow: {
-    color: appColors.heroText,
-    fontSize: dashboardTypeScale.body,
-    fontWeight: '600',
+  safe: { flex: 1, backgroundColor: appColors.background },
+  scroll: { flex: 1 },
+  content: { paddingBottom: spacing.xxl },
+  body: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxl,
   },
+  quickActionsOverlap: { marginTop: -dashboardLayout.heroOverlap },
+  miniHeader: {
+    position: 'absolute',
+    left: spacing.xl,
+    right: spacing.xl,
+    zIndex: 20,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  miniTitle: { flex: 1, color: appColors.surface, fontSize: typography.body, fontWeight: '700' },
+  miniAmount: { color: appColors.surface, fontSize: typography.subtitle, fontWeight: '800' },
+  heroSummary: { gap: spacing.sm },
+  heroEyebrow: { color: appColors.heroText, fontSize: typography.body, fontWeight: '600' },
   heroAmount: {
     color: appColors.surface,
-    fontSize: dashboardTypeScale.display,
-    lineHeight: dashboardTypeScale.display + spacing.sm,
+    fontSize: typography.amount,
     fontWeight: '800',
   },
-  changeChip: {
-    alignSelf: 'flex-start',
-    minHeight: componentSizes.touchTarget - spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-  },
-  changeDown: { backgroundColor: appColors.mint },
-  changeUp: { backgroundColor: appColors.rose },
-  changeText: { fontSize: dashboardTypeScale.caption, fontWeight: '700' },
-  changeDownText: { color: appColors.success },
-  changeUpText: { color: appColors.danger },
-  monthSwitcher: {
-    minHeight: componentSizes.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: spacing.xs,
-  },
-  monthButton: { margin: 0 },
-  monthLabel: {
-    maxWidth: componentSizes.monthLabelWidth,
-    color: appColors.surface,
-    fontSize: dashboardTypeScale.body,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingBottom: spacing.xxl },
-  documentsShortcut: {
-    minHeight: componentSizes.touchTarget + spacing.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radii.card,
-    backgroundColor: appColors.surface,
-    ...shadows.card,
-  },
-  documentsShortcutCopy: { flex: 1, gap: spacing.xs },
-  documentsShortcutTitle: {
-    color: appColors.text,
-    fontSize: dashboardTypeScale.subtitle,
-    fontWeight: '700',
-  },
-  documentsShortcutSubtitle: {
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.body,
-  },
-  budgetCard: { gap: spacing.sm },
-  budgetHeading: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  budgetIcon: {
+  monthSwitcher: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs },
+  monthButton: {
     width: componentSizes.touchTarget,
     height: componentSizes.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.pill,
-    backgroundColor: appColors.mint,
   },
-  budgetCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
-  budgetTitle: { color: appColors.text, fontSize: dashboardTypeScale.subtitle, fontWeight: '700' },
-  budgetAmount: { color: appColors.secondaryText, fontSize: dashboardTypeScale.caption },
-  budgetProgress: { height: dashboardLayout.progressHeight, borderRadius: radii.pill },
-  budgetPercent: { fontSize: dashboardTypeScale.caption, fontWeight: '700', textAlign: 'right' },
-  dashboardSectionTitle: {
-    fontSize: dashboardTypeScale.title,
-    lineHeight: dashboardTypeScale.title + spacing.sm,
+  disabledButton: { opacity: 0.45 },
+  monthLabel: {
+    maxWidth: componentSizes.monthLabelWidth,
+    color: appColors.surface,
+    fontSize: typography.body,
+    fontWeight: '700',
+    textAlign: 'center',
   },
-  quickStats: { flexDirection: 'row', gap: spacing.sm },
-  statCard: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: componentSizes.dashboardStatHeight,
-    justifyContent: 'space-between',
-    padding: spacing.md,
-    ...shadows.card,
-  },
-  statLabel: {
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.caption,
-    lineHeight: dashboardTypeScale.caption + spacing.xs,
-  },
-  statValue: {
-    color: appColors.text,
-    fontSize: dashboardTypeScale.body,
-    fontWeight: '800',
-  },
-  sectionCard: { gap: spacing.md },
-  sectionEyebrow: {
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.caption,
-    fontWeight: '600',
-  },
-  categoryRow: {
-    minHeight: componentSizes.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  categoryIcon: {
-    width: componentSizes.dashboardCategoryIcon,
-    height: componentSizes.dashboardCategoryIcon,
-    borderRadius: radii.pill,
+  profileAction: {
+    width: componentSizes.touchTarget,
+    height: componentSizes.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: radii.pill,
   },
-  categoryCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
-  categoryTextRow: {
-    flexDirection: 'row',
+  errorText: { color: appColors.danger, fontSize: typography.body },
+  promptRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  promptCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  cardTitle: { color: appColors.text, fontSize: typography.subtitle, fontWeight: '700' },
+  mutedText: { color: appColors.secondaryText, fontSize: typography.caption },
+  safeSpendText: { color: appColors.text, fontSize: typography.subtitle, lineHeight: typography.subtitle + 6, fontWeight: '700' },
+  exceededText: { color: appColors.danger },
+  budgetMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  budgetPercent: { fontSize: typography.caption, fontWeight: '700' },
+  pulseSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  memberAvatars: { flexDirection: 'row', gap: componentSizes.familyAvatarGap },
+  pulseMember: { width: avatarSizes.sm + spacing.sm, alignItems: 'center', gap: spacing.xs },
+  avatarRing: {
+    width: avatarSizes.sm + spacing.sm,
+    height: avatarSizes.sm + spacing.sm,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    justifyContent: 'center',
+    borderWidth: componentSizes.avatarRingWidth,
+    borderRadius: radii.pill,
   },
-  rowTitle: {
+  avatarName: {
+    maxWidth: avatarSizes.sm + spacing.sm,
+    color: appColors.text,
+    fontSize: typography.caption,
+    textAlign: 'center',
+  },
+  insightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  insightText: { flex: 1, color: appColors.text, fontSize: typography.body, lineHeight: typography.body + spacing.sm },
+  statsCard: {
+    flexDirection: 'row',
+    paddingHorizontal: 0,
+  },
+  statsColumn: {
     flex: 1,
     minWidth: 0,
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRightWidth: componentSizes.divider,
+    borderRightColor: appColors.border,
+  },
+  statsLabel: {
+    width: '100%',
+    color: appColors.secondaryText,
+    fontSize: typography.caption,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  statsValue: {
+    maxWidth: '100%',
     color: appColors.text,
-    fontSize: dashboardTypeScale.body,
-    fontWeight: '700',
+    fontSize: typography.subtitle,
+    fontWeight: '800',
+    textAlign: 'center',
   },
-  rowAmount: {
-    flexShrink: 0,
-    color: appColors.text,
-    fontSize: dashboardTypeScale.subtitle,
-    fontWeight: '700',
-  },
-  progressTrack: {
-    height: dashboardLayout.progressHeight,
-    overflow: 'hidden',
-    borderRadius: radii.pill,
-    backgroundColor: appColors.surfaceVariant,
-  },
-  progressFill: { height: '100%', borderRadius: radii.pill },
-  percentText: {
-    width: componentSizes.dashboardPercentWidth,
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.caption,
-    textAlign: 'right',
-  },
-  memberRow: {
-    minHeight: avatarSizeForRow(),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  memberCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
-  memberMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  memberCount: {
-    flexShrink: 0,
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.caption,
-  },
-  chartLabel: {
-    color: appColors.secondaryText,
-    fontSize: dashboardTypeScale.caption,
-  },
-  seeAllButton: {
-    minHeight: componentSizes.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  seeAllText: {
-    color: appColors.primary,
-    fontSize: dashboardTypeScale.body,
-    fontWeight: '700',
-  },
-  recentCard: { gap: 0, paddingVertical: spacing.sm },
-  divider: { height: componentSizes.divider, backgroundColor: appColors.surfaceVariant },
-  errorBlock: { gap: spacing.md },
-  errorText: {
-    color: appColors.danger,
-    fontSize: dashboardTypeScale.body,
-  },
+  categoryRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  rowCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  rowTitle: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body, fontWeight: '600' },
+  memberRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  divider: { height: componentSizes.divider, backgroundColor: appColors.border },
 });
-
-function avatarSizeForRow(): number {
-  return componentSizes.dashboardMemberRowHeight;
-}

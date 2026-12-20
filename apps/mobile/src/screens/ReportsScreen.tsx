@@ -3,7 +3,7 @@ import { BarChart, type barDataItem } from 'react-native-gifted-charts';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { TFunction } from 'i18next';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
   Pressable,
@@ -12,29 +12,30 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { Text } from 'react-native-paper';
 import {
-  IconButton,
-  ProgressBar,
-  SegmentedButtons,
-  Snackbar,
-  Text,
-} from 'react-native-paper';
-import {
+  AmountText,
   AppCard,
   Avatar,
   EmptyState,
-  HeaderHero,
+  HeroHeader,
+  IconCircle,
   PrimaryButton,
-  ScreenContainer,
-  SectionTitle,
+  ProgressBar,
+  SegmentedControl,
   SkeletonPlaceholder,
+  StatCard,
+  TrendChip,
 } from '../components/ui';
 import type { MainTabParamList } from '../navigation/types';
 import { useReports, type ReportMode } from '../hooks/useReports';
+import { getMonthlyTrend } from '../services/api/dashboard';
 import type {
   BudgetStatus,
   MonthlyReport,
+  MonthlyTrendPoint,
   ReportCategoryTotal,
   ReportMemberTotal,
   YearlyReport,
@@ -44,7 +45,6 @@ import {
   appColors,
   componentSizes,
   dashboardLayout,
-  dashboardTypeScale,
   iconSizes,
   radii,
   spacing,
@@ -54,13 +54,28 @@ import { formatPaise, formatShortRupees } from '../utils/currency';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Reports'>;
+type ChartRange = '1W' | '1M' | '6M' | '1Y';
+
+interface ChartPoint {
+  id: string;
+  amountPaise: number;
+  label: string;
+}
 
 export function ReportsScreen({ navigation }: Props) {
   const { t, i18n } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedPeriod, setSelectedPeriod] = useState(currentMonth);
   const [mode, setMode] = useState<ReportMode>('monthly');
-  const [chartMessage, setChartMessage] = useState('');
+  const [range, setRange] = useState<ChartRange>('1M');
+  const [monthlyTrend, setMonthlyTrend] = useState<MonthlyTrendPoint[]>([]);
+  const [trendLoading, setTrendLoading] = useState(false);
+  const [trendError, setTrendError] = useState('');
+  const [trendRevision, setTrendRevision] = useState(0);
+  const [selectedChartId, setSelectedChartId] = useState('');
+  const [chartTooltip, setChartTooltip] = useState('');
   const [actionError, setActionError] = useState('');
   const [exporting, setExporting] = useState(false);
   const { monthly, yearly, loading, error, refresh } = useReports(
@@ -69,28 +84,53 @@ export function ReportsScreen({ navigation }: Props) {
     mode,
   );
   const locale = getLocale(i18n.language);
+  const periodLabel =
+    mode === 'monthly'
+      ? formatMonth(selectedPeriod.month, selectedPeriod.year, locale)
+      : selectedPeriod.year.toLocaleString(locale);
   const canGoBack =
     selectedPeriod.year > 2000 ||
     (mode === 'monthly' && selectedPeriod.year === 2000 && selectedPeriod.month > 1);
   const canGoForward =
     selectedPeriod.year < currentMonth.year ||
     (selectedPeriod.year === currentMonth.year && selectedPeriod.month < currentMonth.month);
-  const periodLabel =
-    mode === 'monthly'
-      ? formatMonth(selectedPeriod.month, selectedPeriod.year, locale)
-      : selectedPeriod.year.toLocaleString(locale);
-  const visibleTotal =
-    mode === 'monthly'
-      ? monthly?.totalPaise ?? null
-      : yearly
-        ? yearly.months.reduce((sum, item) => sum + item.totalPaise, 0)
-        : null;
+
+  useEffect(() => {
+    if (mode !== 'monthly' || (range !== '6M' && range !== '1Y')) return;
+    let active = true;
+    setTrendLoading(true);
+    setTrendError('');
+    void getMonthlyTrend(
+      range === '6M' ? 6 : 12,
+      selectedPeriod.month,
+      selectedPeriod.year,
+    )
+      .then((points) => {
+        if (active) setMonthlyTrend(points);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setTrendError(friendlyError(loadError, translateRef.current));
+      })
+      .finally(() => {
+        if (active) setTrendLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, range, selectedPeriod.month, selectedPeriod.year, trendRevision]);
+
+  const refreshAll = useCallback(() => {
+    refresh();
+    if (mode === 'monthly' && (range === '6M' || range === '1Y')) {
+      setTrendRevision((revision) => revision + 1);
+    }
+  }, [mode, range, refresh]);
 
   const changePeriod = (delta: -1 | 1) => {
+    setSelectedChartId('');
+    setChartTooltip('');
     setSelectedPeriod((current) => {
-      if (mode === 'yearly') {
-        return { ...current, year: current.year + delta };
-      }
+      if (mode === 'yearly') return { ...current, year: current.year + delta };
       const next = new Date(Date.UTC(current.year, current.month - 1 + delta, 1));
       return { month: next.getUTCMonth() + 1, year: next.getUTCFullYear() };
     });
@@ -126,472 +166,751 @@ export function ReportsScreen({ navigation }: Props) {
     }
   };
 
-  const monthlyBars = useMemo<barDataItem[]>(
-    () =>
-      (monthly?.dailyTotals ?? []).map((day, index) => ({
-        value: day.totalPaise / 100,
-        label: index % 5 === 0 ? (index + 1).toLocaleString(locale) : '',
-        frontColor: appColors.primary,
-        onPress: () => setChartMessage(formatPaise(day.totalPaise, locale)),
-      })),
-    [locale, monthly?.dailyTotals],
-  );
-  const yearlyBars = useMemo<barDataItem[]>(
-    () =>
-      (yearly?.months ?? []).map((item) => ({
-        value: item.totalPaise / 100,
+  const chartPoints = useMemo<ChartPoint[]>(() => {
+    if (mode === 'yearly') {
+      return (yearly?.months ?? []).map((item) => ({
+        id: `${yearly?.year ?? selectedPeriod.year}-${item.month}`,
+        amountPaise: item.totalPaise,
         label: formatShortMonth(item.month, locale, yearly?.year ?? selectedPeriod.year),
-        frontColor: appColors.primary,
-        onPress: () => setChartMessage(formatPaise(item.totalPaise, locale)),
-      })),
-    [locale, selectedPeriod.year, yearly?.months, yearly?.year],
+      }));
+    }
+    if (range === '6M' || range === '1Y') {
+      return monthlyTrend.map((point) => ({
+        id: `${point.year}-${point.month}`,
+        amountPaise: point.totalPaise,
+        label: formatShortMonth(point.month, locale, point.year),
+      }));
+    }
+    const dailyTotals = monthly?.dailyTotals ?? [];
+    const visibleDays = range === '1W' ? dailyTotals.slice(-7) : dailyTotals;
+    return visibleDays.map((point) => ({
+      id: point.date,
+      amountPaise: point.totalPaise,
+      label: Number(point.date.slice(-2)).toLocaleString(locale),
+    }));
+  }, [
+    locale,
+    mode,
+    monthly?.dailyTotals,
+    monthlyTrend,
+    range,
+    selectedPeriod.year,
+    yearly?.months,
+    yearly?.year,
+  ]);
+  const highestPointIndex = chartPoints.reduce(
+    (highest, point, index) =>
+      point.amountPaise > (chartPoints[highest]?.amountPaise ?? -1) ? index : highest,
+    -1,
   );
-  const dailyBarWidth = getBarWidth(monthlyBars.length);
-  const yearlyBarWidth = getBarWidth(yearlyBars.length);
+  const selectedPointIndex = chartPoints.findIndex((point) => point.id === selectedChartId);
+  const emphasizedPointIndex = selectedPointIndex >= 0 ? selectedPointIndex : highestPointIndex;
+  const barWidth =
+    mode === 'yearly' || range === '6M' || range === '1Y'
+      ? dashboardLayout.monthlyBarWidth
+      : range === '1W'
+        ? dashboardLayout.weeklyBarWidth
+        : dashboardLayout.dailyBarWidth;
+  const chartData = useMemo<barDataItem[]>(
+    () =>
+      chartPoints.map((point, index) => ({
+        value: point.amountPaise / 100,
+        label: point.label,
+        frontColor: index === emphasizedPointIndex ? appColors.accent : appColors.chartBar,
+        onPress: () => {
+          setSelectedChartId(point.id);
+          setChartTooltip(formatPaise(point.amountPaise, locale));
+        },
+      })),
+    [chartPoints, emphasizedPointIndex, locale],
+  );
+  const monthlyTotal = monthly?.totalPaise ?? 0;
+  const yearlyTotal =
+    yearly?.months.reduce((total, item) => total + item.totalPaise, 0) ?? 0;
+  const visibleTotal = mode === 'monthly' ? monthlyTotal : yearlyTotal;
+  const chartIsLoading =
+    loading ||
+    (mode === 'monthly' && (range === '6M' || range === '1Y') && trendLoading);
 
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safe}>
+      <HeroHeader
         title={t('reports.title')}
         subtitle={periodLabel}
-        meta={
-          <View style={styles.heroMeta}>
-            <Text style={styles.heroEyebrow}>{t('reports.totalSpent')}</Text>
-            <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
-              {visibleTotal === null ? '—' : formatPaise(visibleTotal, locale)}
-            </Text>
-            {mode === 'monthly' && monthly?.comparison.percentChange !== null &&
-            monthly?.comparison.percentChange !== undefined ? (
-              <Text
-                style={[
-                  styles.heroChange,
-                  monthly.comparison.percentChange <= 0 ? styles.changeDown : styles.changeUp,
-                ]}
-              >
-                {t('reports.changeVsPrevious', {
-                  percent: monthly.comparison.percentChange.toLocaleString(locale),
-                })}
-              </Text>
-            ) : null}
-            <View style={styles.periodSwitcher}>
-              <IconButton
-                icon="chevron-left"
-                accessibilityLabel={t(mode === 'yearly' ? 'reports.previousYear' : 'common.previousMonth')}
-                disabled={!canGoBack}
-                onPress={() => changePeriod(-1)}
-                iconColor={appColors.surface}
-                style={styles.periodButton}
-              />
-              <Text style={styles.periodLabel} numberOfLines={2}>
-                {periodLabel}
-              </Text>
-              <IconButton
-                icon="chevron-right"
-                accessibilityLabel={t(mode === 'yearly' ? 'reports.nextYear' : 'common.nextMonth')}
-                disabled={!canGoForward}
-                onPress={() => changePeriod(1)}
-                iconColor={appColors.surface}
-                style={styles.periodButton}
-              />
-            </View>
-          </View>
+        rightAction={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('app.profile')}
+            onPress={() =>
+              navigation.navigate('ProfileStack', { screen: 'ProfileHome' })
+            }
+            style={styles.profileAction}
+          >
+            <MaterialCommunityIcons
+              name="account-circle-outline"
+              size={iconSizes.medium}
+              color={appColors.surface}
+            />
+          </Pressable>
         }
       >
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading && Boolean(mode === 'monthly' ? monthly : yearly)}
-              onRefresh={refresh}
-              tintColor={appColors.primary}
+        <View style={styles.periodSwitcher}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(mode === 'yearly' ? 'reports.previousYear' : 'common.previousMonth')}
+            disabled={!canGoBack}
+            onPress={() => changePeriod(-1)}
+            style={[styles.periodButton, !canGoBack && styles.disabledButton]}
+          >
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={iconSizes.medium}
+              color={appColors.surface}
             />
-          }
-        >
-          <SegmentedButtons
+          </Pressable>
+          <Text style={styles.periodLabel} numberOfLines={2}>
+            {periodLabel}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(mode === 'yearly' ? 'reports.nextYear' : 'common.nextMonth')}
+            disabled={!canGoForward}
+            onPress={() => changePeriod(1)}
+            style={[styles.periodButton, !canGoForward && styles.disabledButton]}
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={iconSizes.medium}
+              color={appColors.surface}
+            />
+          </Pressable>
+        </View>
+      </HeroHeader>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && Boolean(mode === 'monthly' ? monthly : yearly)}
+            onRefresh={refreshAll}
+            tintColor={appColors.primary}
+          />
+        }
+      >
+        <AppCard>
+          <SegmentedControl<ReportMode>
             value={mode}
-            onValueChange={(value) => setMode(value as ReportMode)}
-            buttons={[
+            onChange={(value) => {
+              setMode(value);
+              setSelectedChartId('');
+              setChartTooltip('');
+            }}
+            options={[
               { value: 'monthly', label: t('reports.monthly') },
               { value: 'yearly', label: t('reports.yearly') },
             ]}
-            style={styles.segmented}
           />
-          {error ? (
-            <AppCard style={styles.errorCard}>
-              <Text style={styles.errorText}>{error}</Text>
-              <PrimaryButton label={t('common.retry')} onPress={refresh} />
-            </AppCard>
-          ) : null}
-          {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
+        </AppCard>
 
-          {loading && !(mode === 'monthly' ? monthly : yearly) ? (
-            <SkeletonPlaceholder lines={8} />
-          ) : mode === 'monthly' && monthly ? (
-            <MonthlySections
+        {error ? (
+          <AppCard>
+            <Text style={styles.errorText}>{error}</Text>
+            <PrimaryButton label={t('common.retry')} onPress={refreshAll} />
+          </AppCard>
+        ) : null}
+        {trendError ? (
+          <AppCard>
+            <Text style={styles.errorText}>{trendError}</Text>
+            <PrimaryButton label={t('common.retry')} onPress={refreshAll} />
+          </AppCard>
+        ) : null}
+
+        {mode === 'monthly' ? (
+          monthly ? (
+            <MonthlyReportSections
               report={monthly}
-              bars={monthlyBars}
-              barWidth={dailyBarWidth}
+              totalPaise={visibleTotal}
+              chartData={chartData}
+              chartPoints={chartPoints}
+              chartIsLoading={chartIsLoading}
+              chartTooltip={chartTooltip}
+              range={range}
+              onChangeRange={(value) => {
+                setRange(value);
+                setSelectedChartId('');
+                setChartTooltip('');
+              }}
+              barWidth={barWidth}
               locale={locale}
               translate={t}
               onOpenBudget={openBudget}
               onExport={exportReport}
               exporting={exporting}
+              actionError={actionError}
+              onClearActionError={() => setActionError('')}
             />
-          ) : mode === 'yearly' && yearly ? (
-            <YearlySections
-              report={yearly}
-              bars={yearlyBars}
-              barWidth={yearlyBarWidth}
-              locale={locale}
-              translate={t}
+          ) : loading ? (
+            <LoadingCards />
+          ) : (
+            <AppCard>
+              <EmptyState
+                title={t('reports.emptyTitle')}
+                description={t('reports.emptyDescription')}
+              />
+            </AppCard>
+          )
+        ) : yearly ? (
+          <YearlyReportSections
+            report={yearly}
+            totalPaise={visibleTotal}
+            chartData={chartData}
+            chartPoints={chartPoints}
+            chartIsLoading={chartIsLoading}
+            chartTooltip={chartTooltip}
+            barWidth={barWidth}
+            locale={locale}
+            translate={t}
+          />
+        ) : loading ? (
+          <LoadingCards />
+        ) : (
+          <AppCard>
+            <EmptyState
+              title={t('reports.yearEmptyTitle')}
+              description={t('reports.yearEmptyDescription')}
             />
-          ) : null}
-        </ScrollView>
-        <Snackbar visible={Boolean(chartMessage)} onDismiss={() => setChartMessage('')}>
-          {chartMessage}
-        </Snackbar>
-      </HeaderHero>
-    </ScreenContainer>
+          </AppCard>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-function MonthlySections({
+function MonthlyReportSections({
   report,
-  bars,
+  totalPaise,
+  chartData,
+  chartPoints,
+  chartIsLoading,
+  chartTooltip,
+  range,
+  onChangeRange,
   barWidth,
   locale,
   translate,
   onOpenBudget,
   onExport,
   exporting,
+  actionError,
+  onClearActionError,
 }: {
   report: MonthlyReport;
-  bars: barDataItem[];
+  totalPaise: number;
+  chartData: barDataItem[];
+  chartPoints: ChartPoint[];
+  chartIsLoading: boolean;
+  chartTooltip: string;
+  range: ChartRange;
+  onChangeRange: (range: ChartRange) => void;
   barWidth: number;
   locale: string;
   translate: TFunction;
   onOpenBudget: () => void;
   onExport: (format: 'pdf' | 'csv') => Promise<void>;
   exporting: boolean;
+  actionError: string;
+  onClearActionError: () => void;
 }) {
-  const isEmpty = report.totalPaise === 0;
-  const highestAmount = report.highestExpense
-    ? formatPaise(report.highestExpense.amountPaise, locale)
-    : translate('reports.noHighestExpense');
-  const budgetStatus = report.budgetUtilization?.status ?? 'ok';
+  const rangeOptions = [
+    { value: '1W' as const, label: translate('reports.rangeWeek') },
+    { value: '1M' as const, label: translate('reports.rangeMonth') },
+    { value: '6M' as const, label: translate('reports.rangeSixMonths') },
+    { value: '1Y' as const, label: translate('reports.rangeYear') },
+  ];
+  const budget = report.budgetUtilization;
+  const budgetColor = getStatusColor(budget?.status ?? 'ok');
+  const highestExpense = report.highestExpense;
+  const topCategory = report.highestCategory;
+
   return (
     <>
-      {isEmpty ? (
-        <EmptyState
-          title={translate('reports.emptyTitle')}
-          description={translate('reports.emptyDescription')}
+      <AppCard title={translate('reports.overview')}>
+        <View style={styles.overviewTop}>
+          <View style={styles.overviewTotal}>
+            <Text style={styles.mutedText}>{translate('reports.totalSpent')}</Text>
+            <AmountText amountPaise={totalPaise} locale={locale} size="large" />
+          </View>
+          {report.comparison.percentChange !== null ? (
+            <TrendChip
+              percentChange={report.comparison.percentChange}
+              label={translate('reports.changeVsPrevious', {
+                percent: Math.abs(report.comparison.percentChange).toLocaleString(locale),
+              })}
+            />
+          ) : null}
+        </View>
+        <SegmentedControl<ChartRange>
+          value={range}
+          options={rangeOptions}
+          onChange={onChangeRange}
         />
-      ) : null}
+        {chartTooltip ? (
+          <View style={styles.tooltip}>
+            <Text style={styles.tooltipLabel}>{translate('reports.selectedChartValue')}</Text>
+            <Text style={styles.tooltipValue} numberOfLines={1}>
+              {chartTooltip}
+            </Text>
+          </View>
+        ) : null}
+        {chartIsLoading ? (
+          <SkeletonPlaceholder lines={3} />
+        ) : chartPoints.length ? (
+          <ChartView
+            data={chartData}
+            pointCount={chartPoints.length}
+            barWidth={barWidth}
+            locale={locale}
+          />
+        ) : (
+          <EmptyState title={translate('reports.emptyTitle')} />
+        )}
+      </AppCard>
 
-      {report.budgetUtilization ? (
-        <>
-          <SectionTitle title={translate('budget.title')} />
-          <Pressable accessibilityRole="button" onPress={onOpenBudget}>
-            <AppCard style={styles.budgetCard}>
-              <View style={styles.rowSpread}>
-                <Text style={styles.cardTitle} numberOfLines={2}>
-                  {translate('budget.spent')}: {formatPaise(report.budgetUtilization.spentPaise, locale)}
-                </Text>
-                <Text style={styles.percentText}>
-                  {translate('budget.percentUsed', { percent: report.budgetUtilization.percentUsed })}
-                </Text>
-              </View>
-              <ProgressBar
-                progress={Math.min(report.budgetUtilization.percentUsed / 100, 1)}
-                color={getStatusColor(budgetStatus)}
-                style={styles.progress}
-              />
-              <Text style={styles.mutedText}>
-                {translate('budget.remaining')}: {formatPaise(report.budgetUtilization.remainingPaise, locale)}
+      {budget ? (
+        <Pressable accessibilityRole="button" onPress={onOpenBudget}>
+          <AppCard title={translate('budget.title')}>
+            <View style={styles.rowSpread}>
+              <Text style={styles.mutedText} numberOfLines={2}>
+                {translate('budget.spent')}: {formatPaise(budget.spentPaise, locale)}
               </Text>
-            </AppCard>
-          </Pressable>
-        </>
+              <Text style={[styles.budgetPercent, { color: budgetColor }]}>
+                {translate('budget.percentUsed', { percent: budget.percentUsed })}
+              </Text>
+            </View>
+            <ProgressBar
+              progress={budget.totalBudgetPaise > 0 ? budget.spentPaise / budget.totalBudgetPaise : 1}
+              color={budgetColor}
+            />
+            <Text style={styles.mutedText}>
+              {translate('budget.remaining')}: {formatPaise(budget.remainingPaise, locale)}
+            </Text>
+          </AppCard>
+        </Pressable>
       ) : (
-        <AppCard style={styles.budgetEmptyCard}>
-          <Text style={styles.cardTitle}>{translate('budget.noBudgetInReport')}</Text>
+        <AppCard title={translate('budget.title')}>
+          <Text style={styles.mutedText}>{translate('budget.noBudgetInReport')}</Text>
           <PrimaryButton label={translate('budget.manage')} onPress={onOpenBudget} />
         </AppCard>
       )}
 
-      <SectionTitle title={translate('reports.summary')} />
-      <View style={styles.statsGrid}>
-        <StatCard label={translate('reports.transactions')} value={report.transactionCount.toLocaleString(locale)} />
-        <StatCard label={translate('reports.averagePerDay')} value={formatPaise(report.averageDailyPaise, locale)} />
-        <StatCard
-          label={translate('reports.topCategory')}
-          value={report.highestCategory ? categoryLabel(report.highestCategory, translate) : translate('reports.none')}
-        />
-        <StatCard label={translate('reports.highestExpense')} value={highestAmount} />
-      </View>
-
-      <SectionTitle title={translate('reports.categoryBreakdown')} />
-      {report.byCategory.length ? (
-        <AppCard style={styles.rowsCard}>
-          {report.byCategory.map((category) => (
-            <CategoryReportRow key={category.categoryId} category={category} locale={locale} translate={translate} />
-          ))}
-        </AppCard>
-      ) : (
-        <EmptyState title={translate('reports.noCategories')} />
-      )}
-
-      <SectionTitle title={translate('reports.memberBreakdown')} />
-      {report.byMember.length ? (
-        <AppCard style={styles.rowsCard}>
-          <Text style={styles.sectionEyebrow}>{translate('dashboard.paidBy')}</Text>
-          {report.byMember.map((member) => (
-            <MemberReportRow key={member.userId} member={member} locale={locale} translate={translate} />
-          ))}
-        </AppCard>
-      ) : (
-        <EmptyState title={translate('reports.noMembers')} />
-      )}
-
-      <SectionTitle title={translate('reports.dailySpending')} />
-      <AppCard style={styles.chartCard}>
-        {bars.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <BarChart
-              data={bars}
-              width={Math.max(
-                Dimensions.get('window').width - spacing.xxl * 2,
-                bars.length * (barWidth + dashboardLayout.dailyBarSpacing),
-              )}
-              height={dashboardLayout.chartHeight}
-              barWidth={barWidth}
-              spacing={dashboardLayout.dailyBarSpacing}
-              noOfSections={3}
-              barBorderRadius={radii.small}
-              formatYLabel={(label) => formatShortRupees(Number(label), locale)}
-              xAxisLabelTextStyle={styles.chartLabel}
-              yAxisTextStyle={styles.chartLabel}
-              yAxisLabelWidth={componentSizes.chartAxisLabelWidth}
-            />
-          </ScrollView>
-        ) : (
-          <SkeletonPlaceholder lines={2} />
-        )}
+      <AppCard title={translate('reports.highlights')}>
+        <View style={styles.highlightsRow}>
+          <StatCard
+            label={translate('reports.transactions')}
+            value={report.transactionCount.toLocaleString(locale)}
+            style={styles.highlightCard}
+          />
+          <StatCard
+            label={translate('reports.averagePerDay')}
+            value={formatPaise(report.averageDailyPaise, locale)}
+            style={styles.highlightCard}
+          />
+          <StatCard
+            label={translate('reports.topCategory')}
+            value={topCategory ? categoryLabel(topCategory, translate) : translate('reports.none')}
+            style={styles.highlightCard}
+          />
+        </View>
+        <View style={styles.highlightDetail}>
+          <IconCircle icon="trophy-outline" backgroundColor={appColors.butter} />
+          <View style={styles.highlightCopy}>
+            <Text style={styles.mutedText}>{translate('reports.highestExpense')}</Text>
+            <Text style={styles.rowTitle} numberOfLines={2}>
+              {highestExpense?.title ?? translate('reports.noHighestExpense')}
+            </Text>
+          </View>
+          {highestExpense ? (
+            <AmountText amountPaise={highestExpense.amountPaise} locale={locale} size="small" />
+          ) : null}
+        </View>
       </AppCard>
 
-      <SectionTitle title={translate('reports.previousComparison')} />
-      <AppCard style={styles.comparisonCard}>
-        <Text style={styles.cardTitle}>
-          {translate('reports.previousTotal')}: {formatPaise(report.comparison.previousTotalPaise, locale)}
-        </Text>
-        <Text style={styles.comparisonValue}>
-          {report.comparison.percentChange === null
-            ? translate('reports.noPreviousData')
-            : translate('reports.changeVsPrevious', {
-                percent: report.comparison.percentChange.toLocaleString(locale),
-              })}
-        </Text>
+      <CategoryBreakdown categories={report.byCategory} totalPaise={totalPaise} locale={locale} translate={translate} />
+      <MemberBreakdown members={report.byMember} totalPaise={totalPaise} locale={locale} translate={translate} />
+
+      <AppCard title={translate('reports.previousComparison')}>
+        <View style={styles.rowSpread}>
+          <Text style={styles.mutedText}>{translate('reports.previousTotal')}</Text>
+          <AmountText
+            amountPaise={report.comparison.previousTotalPaise}
+            locale={locale}
+            size="small"
+          />
+        </View>
+        {report.comparison.percentChange !== null ? (
+          <TrendChip
+            percentChange={report.comparison.percentChange}
+            label={translate('reports.changeVsPrevious', {
+              percent: Math.abs(report.comparison.percentChange).toLocaleString(locale),
+            })}
+          />
+        ) : (
+          <Text style={styles.mutedText}>{translate('reports.noPreviousData')}</Text>
+        )}
         {report.comparison.categories.slice(0, 5).map((change) => (
           <View key={change.categoryId} style={styles.rowSpread}>
-            <Text style={styles.mutedText} numberOfLines={2}>{change.category}</Text>
+            <Text style={styles.mutedText} numberOfLines={2}>
+              {change.category}
+            </Text>
             <Text style={styles.mutedText}>
-              {change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${change.percentChange}%`}
+              {change.percentChange === null
+                ? '—'
+                : `${change.percentChange > 0 ? '+' : ''}${change.percentChange}%`}
             </Text>
           </View>
         ))}
       </AppCard>
 
-      <SectionTitle title={translate('reports.insightsTitle')} />
-      {report.insights.length ? (
-        report.insights.map((insight, index) => (
-          <AppCard key={`${insight.key}-${index}`} style={styles.insightCard}>
-            <MaterialCommunityIcons
-              name="lightbulb-on-outline"
-              size={iconSizes.medium}
-              color={appColors.primary}
-            />
-            <Text style={styles.insightText} numberOfLines={3}>
-              {translate(`reports.insights.${insight.key}`, insight.params)}
-            </Text>
-          </AppCard>
-        ))
-      ) : (
-        <EmptyState title={translate('reports.noInsights')} />
-      )}
+      <AppCard title={translate('reports.insightsTitle')}>
+        {report.insights.length ? (
+          report.insights.slice(0, 3).map((insight, index) => (
+            <View key={`${insight.key}-${index}`} style={styles.insightRow}>
+              <IconCircle icon="lightbulb-on-outline" backgroundColor={appColors.butter} />
+              <Text style={styles.insightText} numberOfLines={3}>
+                {translate(`reports.insights.${insight.key}`, insight.params)}
+              </Text>
+            </View>
+          ))
+        ) : (
+          <EmptyState title={translate('reports.noInsights')} />
+        )}
+      </AppCard>
 
-      <SectionTitle title={translate('reports.exportTitle')} />
-      <View style={styles.exportButtons}>
-        <PrimaryButton
-          label={translate('reports.downloadPdf')}
-          icon="file-pdf-box"
-          loading={exporting}
-          disabled={exporting}
-          onPress={() => void onExport('pdf')}
-        />
-        <PrimaryButton
-          label={translate('reports.share')}
-          icon="share-variant"
-          loading={exporting}
-          disabled={exporting}
-          onPress={() => void onExport('pdf')}
-        />
-        <PrimaryButton
-          label={translate('reports.exportCsv')}
-          icon="file-delimited-outline"
-          loading={exporting}
-          disabled={exporting}
-          onPress={() => void onExport('csv')}
-        />
-      </View>
+      <AppCard title={translate('reports.exportTitle')}>
+        {actionError ? (
+          <Pressable accessibilityRole="button" onPress={onClearActionError}>
+            <Text style={styles.errorText}>{actionError}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.exportRow}>
+          <ExportAction
+            icon="file-pdf-box"
+            label={translate('reports.downloadPdf')}
+            disabled={exporting}
+            onPress={() => void onExport('pdf')}
+          />
+          <ExportAction
+            icon="share-variant"
+            label={translate('reports.share')}
+            disabled={exporting}
+            onPress={() => void onExport('pdf')}
+          />
+          <ExportAction
+            icon="file-delimited-outline"
+            label={translate('reports.exportCsv')}
+            disabled={exporting}
+            onPress={() => void onExport('csv')}
+          />
+        </View>
+      </AppCard>
     </>
   );
 }
 
-function YearlySections({
+function YearlyReportSections({
   report,
-  bars,
+  totalPaise,
+  chartData,
+  chartPoints,
+  chartIsLoading,
+  chartTooltip,
   barWidth,
   locale,
   translate,
 }: {
   report: YearlyReport;
-  bars: barDataItem[];
+  totalPaise: number;
+  chartData: barDataItem[];
+  chartPoints: ChartPoint[];
+  chartIsLoading: boolean;
+  chartTooltip: string;
   barWidth: number;
   locale: string;
   translate: TFunction;
 }) {
-  const hasExpenses = report.months.some((month) => month.totalPaise > 0);
   return (
     <>
-      {!hasExpenses ? (
-        <EmptyState title={translate('reports.yearEmptyTitle')} description={translate('reports.yearEmptyDescription')} />
-      ) : null}
-      <SectionTitle title={translate('reports.monthlyTotals')} />
-      <AppCard style={styles.chartCard}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <BarChart
-            data={bars}
-            width={Math.max(
-              Dimensions.get('window').width - spacing.xxl * 2,
-              bars.length * (barWidth + dashboardLayout.monthlyBarSpacing),
-            )}
-            height={dashboardLayout.chartHeight}
+      <AppCard title={translate('reports.overview')}>
+        <Text style={styles.mutedText}>{translate('reports.totalSpent')}</Text>
+        <AmountText amountPaise={totalPaise} locale={locale} size="large" />
+        {chartTooltip ? (
+          <View style={styles.tooltip}>
+            <Text style={styles.tooltipLabel}>{translate('reports.selectedChartValue')}</Text>
+            <Text style={styles.tooltipValue} numberOfLines={1}>
+              {chartTooltip}
+            </Text>
+          </View>
+        ) : null}
+        {chartIsLoading ? (
+          <SkeletonPlaceholder lines={3} />
+        ) : chartPoints.length ? (
+          <ChartView
+            data={chartData}
+            pointCount={chartPoints.length}
             barWidth={barWidth}
-            spacing={dashboardLayout.monthlyBarSpacing}
-            noOfSections={3}
-            barBorderRadius={radii.small}
-            formatYLabel={(label) => formatShortRupees(Number(label), locale)}
-            xAxisLabelTextStyle={styles.chartLabel}
-            yAxisTextStyle={styles.chartLabel}
-            yAxisLabelWidth={componentSizes.chartAxisLabelWidth}
+            locale={locale}
           />
-        </ScrollView>
+        ) : (
+          <EmptyState title={translate('reports.yearEmptyTitle')} />
+        )}
       </AppCard>
-      <View style={styles.extremeRow}>
-        <AppCard style={styles.extremeCard}>
-          <Text style={styles.mutedText}>{translate('reports.bestMonth')}</Text>
-          <Text style={styles.cardTitle} numberOfLines={2}>
-            {report.bestMonth
-              ? `${formatMonth(report.bestMonth.month, report.year, locale)} · ${formatPaise(report.bestMonth.totalPaise, locale)}`
-              : translate('reports.none')}
-          </Text>
-        </AppCard>
-        <AppCard style={styles.extremeCard}>
-          <Text style={styles.mutedText}>{translate('reports.lowestMonth')}</Text>
-          <Text style={styles.cardTitle} numberOfLines={2}>
-            {report.worstMonth
-              ? `${formatMonth(report.worstMonth.month, report.year, locale)} · ${formatPaise(report.worstMonth.totalPaise, locale)}`
-              : translate('reports.none')}
-          </Text>
-        </AppCard>
-      </View>
-      <SectionTitle title={translate('reports.categoryBreakdown')} />
-      {report.byCategory.length ? (
-        <AppCard style={styles.rowsCard}>
-          {report.byCategory.map((category) => (
-            <CategoryReportRow key={category.categoryId} category={category} locale={locale} translate={translate} />
-          ))}
-        </AppCard>
-      ) : (
-        <EmptyState title={translate('reports.noCategories')} />
-      )}
-      <SectionTitle title={translate('reports.memberBreakdown')} />
-      {report.byMember.length ? (
-        <AppCard style={styles.rowsCard}>
-          <Text style={styles.sectionEyebrow}>{translate('dashboard.paidBy')}</Text>
-          {report.byMember.map((member) => (
-            <MemberReportRow key={member.userId} member={member} locale={locale} translate={translate} />
-          ))}
-        </AppCard>
-      ) : (
-        <EmptyState title={translate('reports.noMembers')} />
-      )}
+
+      <AppCard title={translate('reports.highlights')}>
+        <View style={styles.highlightsRow}>
+          <StatCard
+            label={translate('reports.bestMonth')}
+            value={
+              report.bestMonth
+                ? formatMonth(report.bestMonth.month, report.year, locale)
+                : translate('reports.none')
+            }
+            detail={report.bestMonth ? formatPaise(report.bestMonth.totalPaise, locale) : undefined}
+            style={styles.highlightCard}
+          />
+          <StatCard
+            label={translate('reports.lowestMonth')}
+            value={
+              report.worstMonth
+                ? formatMonth(report.worstMonth.month, report.year, locale)
+                : translate('reports.none')
+            }
+            detail={report.worstMonth ? formatPaise(report.worstMonth.totalPaise, locale) : undefined}
+            style={styles.highlightCard}
+          />
+        </View>
+      </AppCard>
+
+      <CategoryBreakdown categories={report.byCategory} totalPaise={totalPaise} locale={locale} translate={translate} />
+      <MemberBreakdown members={report.byMember} totalPaise={totalPaise} locale={locale} translate={translate} />
     </>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function ChartView({
+  data,
+  pointCount,
+  barWidth,
+  locale,
+}: {
+  data: barDataItem[];
+  pointCount: number;
+  barWidth: number;
+  locale: string;
+}) {
+  const chartWidth = Math.max(
+    Dimensions.get('window').width - spacing.screen * 2 - spacing.lg * 2,
+    pointCount * (barWidth + spacing.sm),
+  );
+
   return (
-    <AppCard style={styles.statCard}>
-      <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
-      <Text style={styles.statValue} numberOfLines={2} adjustsFontSizeToFit>{value}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <BarChart
+        data={data}
+        width={chartWidth}
+        height={dashboardLayout.chartHeight}
+        barWidth={barWidth}
+        spacing={spacing.sm}
+        noOfSections={3}
+        barBorderRadius={radii.small}
+        rulesType="dashed"
+        rulesColor={appColors.border}
+        dashWidth={componentSizes.chartDashWidth}
+        dashGap={spacing.sm}
+        formatYLabel={(value) => formatShortRupees(Number(value), locale)}
+        xAxisLabelTextStyle={styles.chartLabel}
+        yAxisTextStyle={styles.chartLabel}
+        yAxisLabelWidth={componentSizes.chartAxisLabelWidth}
+      />
+    </ScrollView>
+  );
+}
+
+function CategoryBreakdown({
+  categories,
+  totalPaise,
+  locale,
+  translate,
+}: {
+  categories: ReportCategoryTotal[];
+  totalPaise: number;
+  locale: string;
+  translate: TFunction;
+}) {
+  return (
+    <AppCard title={translate('reports.categoryBreakdown')}>
+      {categories.length ? (
+        categories.map((category) => (
+          <CategoryReportRow
+            key={category.categoryId}
+            category={category}
+            totalPaise={totalPaise}
+            locale={locale}
+            translate={translate}
+          />
+        ))
+      ) : (
+        <EmptyState title={translate('reports.noCategories')} />
+      )}
     </AppCard>
   );
 }
 
 function CategoryReportRow({
   category,
+  totalPaise,
   locale,
   translate,
 }: {
   category: ReportCategoryTotal;
+  totalPaise: number;
+  locale: string;
+  translate: TFunction;
+}) {
+  const percent =
+    category.percent ??
+    (totalPaise > 0 ? Math.round((category.totalPaise / totalPaise) * 100) : 0);
+  return (
+    <View style={styles.categoryRow}>
+      <IconCircle
+        icon={category.icon}
+        size={componentSizes.dashboardCategoryIcon}
+        iconSize={iconSizes.small}
+        backgroundColor={appColors[category.color]}
+      />
+      <View style={styles.rowCopy}>
+        <View style={styles.rowSpread}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
+            {categoryLabel(category, translate)}
+          </Text>
+          <AmountText amountPaise={category.totalPaise} locale={locale} size="small" />
+        </View>
+        <ProgressBar
+          progress={percent / 100}
+          color={appColors[category.color]}
+          height={spacing.xs}
+        />
+      </View>
+    </View>
+  );
+}
+
+function MemberBreakdown({
+  members,
+  totalPaise,
+  locale,
+  translate,
+}: {
+  members: ReportMemberTotal[];
+  totalPaise: number;
   locale: string;
   translate: TFunction;
 }) {
   return (
-    <View style={styles.categoryRow}>
-      <View style={[styles.categoryIcon, { backgroundColor: appColors[category.color] }]}>
-        <MaterialCommunityIcons name={category.icon} size={iconSizes.small} color={appColors.primary} />
-      </View>
-      <View style={styles.categoryCopy}>
-        <Text style={styles.categoryName} numberOfLines={2}>
-          {categoryLabel(category, translate)}
-        </Text>
-        <Text style={styles.mutedText}>
-          {formatPaise(category.totalPaise, locale)} · {category.percent ?? 0}%
-        </Text>
-      </View>
-    </View>
+    <AppCard title={translate('dashboard.paidBy')}>
+      {members.length ? (
+        members.map((member) => (
+          <MemberReportRow
+            key={member.userId}
+            member={member}
+            totalPaise={totalPaise}
+            locale={locale}
+            translate={translate}
+          />
+        ))
+      ) : (
+        <EmptyState title={translate('reports.noMembers')} />
+      )}
+    </AppCard>
   );
 }
 
 function MemberReportRow({
   member,
+  totalPaise,
   locale,
   translate,
 }: {
   member: ReportMemberTotal;
+  totalPaise: number;
   locale: string;
   translate: TFunction;
 }) {
+  const percent =
+    member.percent ?? (totalPaise > 0 ? Math.round((member.totalPaise / totalPaise) * 100) : 0);
   return (
     <View style={styles.memberRow}>
       <Avatar name={member.name} imageUri={member.avatar} size="sm" tint="mint" />
-      <View style={styles.memberCopy}>
-        <Text style={styles.memberName} numberOfLines={2}>{member.name}</Text>
-        <Text style={styles.mutedText} numberOfLines={2}>
-          {formatPaise(member.totalPaise, locale)} · {translate('reports.transactionCount', { count: member.count })}
-        </Text>
+      <View style={styles.rowCopy}>
+        <View style={styles.rowSpread}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
+            {member.name}
+          </Text>
+          <AmountText amountPaise={member.totalPaise} locale={locale} size="small" />
+        </View>
+        <View style={styles.memberMeta}>
+          <Text style={styles.mutedText} numberOfLines={1}>
+            {translate('reports.transactionCount', { count: member.count })}
+          </Text>
+          <ProgressBar progress={percent / 100} height={spacing.xs} />
+        </View>
       </View>
     </View>
   );
 }
 
-function categoryLabel(
-  category: ReportCategoryTotal,
-  translate: TFunction,
-): string {
+function ExportAction({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.exportAction, disabled && styles.disabledButton]}
+    >
+      <IconCircle icon={icon} size={componentSizes.touchTarget} />
+      <Text style={styles.exportLabel} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function LoadingCards() {
+  return (
+    <>
+      <AppCard>
+        <SkeletonPlaceholder lines={4} />
+      </AppCard>
+      <AppCard>
+        <SkeletonPlaceholder lines={3} />
+      </AppCard>
+    </>
+  );
+}
+
+function categoryLabel(category: ReportCategoryTotal, translate: TFunction): string {
   return category.translationKey
     ? translate(`expenseCategories.${category.translationKey}`)
     : category.name;
@@ -600,7 +919,7 @@ function categoryLabel(
 function getStatusColor(status: BudgetStatus): string {
   if (status === 'exceeded') return appColors.danger;
   if (status === 'warning') return appColors.warning;
-  return appColors.primary;
+  return appColors.success;
 }
 
 function getCurrentIstMonth(): { month: number; year: number } {
@@ -637,71 +956,67 @@ function getLocale(language: string): string {
   return 'en-IN';
 }
 
-function getBarWidth(count: number): number {
-  const availableWidth = Dimensions.get('window').width - spacing.xxl * 2;
-  return Math.max(
-    dashboardLayout.dailyBarWidth,
-    Math.min(
-      dashboardLayout.monthlyBarWidth,
-      Math.floor(availableWidth / Math.max(count, 1) - dashboardLayout.dailyBarSpacing),
-    ),
-  );
-}
-
 const styles = StyleSheet.create({
-  heroMeta: { gap: spacing.sm },
-  heroEyebrow: { color: appColors.heroText, fontSize: dashboardTypeScale.body, fontWeight: '600' },
-  heroAmount: {
-    color: appColors.surface,
-    fontSize: dashboardTypeScale.display,
-    lineHeight: dashboardTypeScale.display + spacing.sm,
-    fontWeight: '800',
+  safe: { flex: 1, backgroundColor: appColors.background },
+  scroll: { flex: 1, marginTop: -dashboardLayout.heroOverlap },
+  content: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
   },
-  heroChange: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+  profileAction: {
+    width: componentSizes.touchTarget,
+    height: componentSizes.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radii.pill,
-    fontSize: dashboardTypeScale.caption,
-    fontWeight: '700',
   },
-  changeDown: { color: appColors.success, backgroundColor: appColors.mint },
-  changeUp: { color: appColors.danger, backgroundColor: appColors.rose },
-  periodSwitcher: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs },
-  periodButton: { margin: 0 },
-  periodLabel: { maxWidth: componentSizes.monthLabelWidth, color: appColors.surface, fontSize: dashboardTypeScale.body, fontWeight: '700', textAlign: 'center' },
-  scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingBottom: spacing.xxl },
-  segmented: { minHeight: componentSizes.touchTarget },
-  errorCard: { gap: spacing.md },
-  errorText: { color: appColors.danger, fontSize: typography.body },
-  budgetCard: { gap: spacing.sm },
-  budgetEmptyCard: { gap: spacing.md },
-  rowSpread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  cardTitle: { flex: 1, color: appColors.text, fontSize: typography.body, fontWeight: '700' },
-  percentText: { color: appColors.primary, fontSize: typography.caption, fontWeight: '700' },
-  progress: { height: dashboardLayout.progressHeight, borderRadius: radii.pill },
+  periodSwitcher: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs },
+  periodButton: {
+    width: componentSizes.touchTarget,
+    height: componentSizes.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+  },
+  disabledButton: { opacity: 0.45 },
+  periodLabel: {
+    maxWidth: componentSizes.monthLabelWidth,
+    color: appColors.surface,
+    fontSize: typography.body,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  overviewTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  overviewTotal: { flex: 1, minWidth: 0, gap: spacing.xs },
   mutedText: { color: appColors.secondaryText, fontSize: typography.caption },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  statCard: { width: '47%', minHeight: componentSizes.dashboardStatHeight, justifyContent: 'space-between', gap: spacing.sm },
-  statLabel: { color: appColors.secondaryText, fontSize: dashboardTypeScale.caption },
-  statValue: { color: appColors.text, fontSize: dashboardTypeScale.body, fontWeight: '700' },
-  rowsCard: { gap: spacing.md },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: componentSizes.touchTarget },
-  categoryIcon: { width: componentSizes.dashboardCategoryIcon, height: componentSizes.dashboardCategoryIcon, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
-  categoryCopy: { flex: 1, gap: spacing.xs },
-  categoryName: { flex: 1, color: appColors.text, fontSize: typography.body, fontWeight: '600' },
-  memberRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  memberCopy: { flex: 1, gap: spacing.xs },
-  memberName: { color: appColors.text, fontSize: typography.body, fontWeight: '700' },
-  sectionEyebrow: { color: appColors.primary, fontSize: typography.caption, fontWeight: '700' },
-  chartCard: { paddingHorizontal: spacing.sm, overflow: 'hidden' },
+  tooltip: {
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.small,
+    backgroundColor: appColors.text,
+  },
+  tooltipLabel: { color: appColors.heroText, fontSize: typography.caption },
+  tooltipValue: { color: appColors.surface, fontSize: typography.body, fontWeight: '700' },
   chartLabel: { color: appColors.secondaryText, fontSize: typography.caption },
-  comparisonCard: { gap: spacing.md },
-  comparisonValue: { color: appColors.primary, fontSize: typography.title, fontWeight: '700' },
-  insightCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  insightText: { flex: 1, color: appColors.text, fontSize: typography.body },
-  exportButtons: { gap: spacing.sm },
-  extremeRow: { flexDirection: 'row', gap: spacing.sm },
-  extremeCard: { flex: 1, gap: spacing.sm, minWidth: 0 },
+  rowSpread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  budgetPercent: { fontSize: typography.caption, fontWeight: '700' },
+  highlightsRow: { flexDirection: 'row', gap: spacing.sm },
+  highlightCard: { minWidth: 0, padding: spacing.sm },
+  highlightDetail: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  highlightCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  rowCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
+  rowTitle: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body, fontWeight: '600' },
+  memberRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  memberMeta: { gap: spacing.xs },
+  insightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  insightText: { flex: 1, color: appColors.text, fontSize: typography.body, lineHeight: typography.body + spacing.sm },
+  exportRow: { flexDirection: 'row', gap: spacing.sm },
+  exportAction: { flex: 1, minWidth: 0, minHeight: componentSizes.touchTarget, alignItems: 'center', gap: spacing.sm },
+  exportLabel: { color: appColors.text, fontSize: typography.caption, fontWeight: '600', textAlign: 'center' },
+  errorText: { color: appColors.danger, fontSize: typography.body },
 });

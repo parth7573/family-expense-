@@ -2,6 +2,8 @@ import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 import { ExpenseCategoryModel } from '../models/ExpenseCategory.model';
 import { ExpenseModel } from '../models/Expense.model';
+import { BudgetModel } from '../models/Budget.model';
+import { FamilyDocumentModel } from '../models/FamilyDocument.model';
 import { UserModel } from '../models/User.model';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -71,6 +73,23 @@ interface MonthlyTrendAggregate {
   year: number;
   totalPaise: number;
 }
+
+export interface ActivityDayAggregate {
+  date: string;
+  userIds: string[];
+}
+
+interface UpcomingDocumentAggregate {
+  id: string;
+  title: string;
+  expiryDate: Date;
+}
+
+interface HomeBudgetAggregate {
+  totalBudgetPaise: number;
+}
+
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 export const getDashboardSummary: RequestHandler = asyncHandler(async (request, response) => {
   const familyId = requireFamilyId(request);
@@ -325,10 +344,127 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
   });
 });
 
+export const getDashboardHomeExtras: RequestHandler = asyncHandler(async (request, response) => {
+  const familyId = requireFamilyId(request);
+  const query = request.query as { month?: number; year?: number };
+  const currentIst = getIstDateParts(new Date());
+  const month = query.month ?? currentIst.month;
+  const year = query.year ?? currentIst.year;
+  const todayDate = dateKey(currentIst.year, currentIst.month, currentIst.day);
+  const todayRange = getIstDayRange(todayDate);
+  const monthRange = getIstMonthRange(year, month);
+  const upcomingEnd = new Date(todayRange.start.getTime() + 31 * DAY_IN_MILLISECONDS);
+
+  const [activityDays, upcomingDocuments, budgets, monthSpend] = await Promise.all([
+    ExpenseModel.aggregate<ActivityDayAggregate>([
+      { $match: { familyId, isDeleted: false, createdAt: { $lt: todayRange.end } } },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$createdAt',
+              timezone: 'Asia/Kolkata',
+            },
+          },
+          userIds: { $addToSet: '$createdBy' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          date: '$_id',
+          userIds: {
+            $map: { input: '$userIds', as: 'userId', in: { $toString: '$$userId' } },
+          },
+        },
+      },
+      { $sort: { date: -1 } },
+    ]),
+    FamilyDocumentModel.aggregate<UpcomingDocumentAggregate>([
+      {
+        $match: {
+          familyId,
+          isDeleted: false,
+          expiryDate: { $gte: todayRange.start, $lt: upcomingEnd },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          title: 1,
+          expiryDate: 1,
+        },
+      },
+      { $sort: { expiryDate: 1 } },
+    ]),
+    BudgetModel.aggregate<HomeBudgetAggregate>([
+      { $match: { familyId, month, year } },
+      { $project: { _id: 0, totalBudgetPaise: 1 } },
+      { $limit: 1 },
+    ]),
+    ExpenseModel.aggregate<AggregatedTotal>([
+      {
+        $match: {
+          familyId,
+          isDeleted: false,
+          expenseDate: { $gte: monthRange.start, $lt: monthRange.end },
+        },
+      },
+      { $group: { _id: null, totalPaise: { $sum: '$amountPaise' } } },
+    ]),
+  ]);
+
+  const activity = summarizeFamilyActivity(activityDays, todayDate);
+  const budget = budgets[0];
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const isCurrentMonth = month === currentIst.month && year === currentIst.year;
+  const isFutureMonth = monthRange.start >= todayRange.end;
+  const remainingDays = isCurrentMonth
+    ? daysInMonth - currentIst.day + 1
+    : isFutureMonth
+      ? daysInMonth
+      : 0;
+  const remainingBudgetPaise = Math.max(
+    0,
+    (budget?.totalBudgetPaise ?? 0) - (monthSpend[0]?.totalPaise ?? 0),
+  );
+
+  return sendSuccess(response, 'Dashboard home extras loaded.', {
+    addedTodayUserIds: activity.addedTodayUserIds,
+    streakDays: activity.streakDays,
+    upcomingDocuments: upcomingDocuments.map((document) => ({
+      ...document,
+      daysLeft: Math.max(
+        0,
+        Math.round(
+          (getIstDayRange(document.expiryDate).start.getTime() - todayRange.start.getTime()) /
+            DAY_IN_MILLISECONDS,
+        ),
+      ),
+    })),
+    safeToSpendPaise:
+      budget === undefined
+        ? null
+        : remainingDays > 0
+          ? Math.floor(remainingBudgetPaise / remainingDays)
+          : 0,
+  });
+});
+
 export const getMonthlyTrend: RequestHandler = asyncHandler(async (request, response) => {
   const familyId = requireFamilyId(request);
-  const months = Number(request.query.months);
-  const current = getIstDateParts(new Date());
+  const query = request.query as unknown as {
+    months: number;
+    month?: number;
+    year?: number;
+  };
+  const months = query.months;
+  const current =
+    query.month !== undefined && query.year !== undefined
+      ? { month: query.month, year: query.year }
+      : getIstDateParts(new Date());
   const currentMonthIndex = current.year * 12 + current.month - 1;
   const firstMonthIndex = currentMonthIndex - months + 1;
   const firstYear = Math.floor(firstMonthIndex / 12);
@@ -405,4 +541,29 @@ function dateKey(year: number, month: number, day: number): string {
 
 function monthIndex(year: number, month: number): number {
   return year * 12 + month - 1;
+}
+
+export function summarizeFamilyActivity(
+  activityDays: ActivityDayAggregate[],
+  todayDate: string,
+): { addedTodayUserIds: string[]; streakDays: number } {
+  const activeDates = new Set(activityDays.map(({ date }) => date));
+  const addedTodayUserIds = activityDays.find(({ date }) => date === todayDate)?.userIds ?? [];
+  let cursor = getIstDayRange(todayDate).start;
+  if (!activeDates.has(todayDate)) {
+    cursor = new Date(cursor.getTime() - DAY_IN_MILLISECONDS);
+  }
+
+  let streakDays = 0;
+  while (activeDates.has(formatIstDate(cursor))) {
+    streakDays += 1;
+    cursor = new Date(cursor.getTime() - DAY_IN_MILLISECONDS);
+  }
+
+  return { addedTodayUserIds, streakDays };
+}
+
+function formatIstDate(date: Date): string {
+  const { year, month, day } = getIstDateParts(date);
+  return dateKey(year, month, day);
 }

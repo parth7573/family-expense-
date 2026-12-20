@@ -201,6 +201,20 @@ export interface DashboardSummary {
   dailyTotals: DashboardDailyTotal[];
 }
 
+export interface UpcomingDashboardDocument {
+  id: string;
+  title: string;
+  expiryDate: string;
+  daysLeft: number;
+}
+
+export interface DashboardHomeExtras {
+  addedTodayUserIds: string[];
+  streakDays: number;
+  upcomingDocuments: UpcomingDashboardDocument[];
+  safeToSpendPaise: number | null;
+}
+
 export interface MonthlyTrendPoint {
   month: number;
   year: number;

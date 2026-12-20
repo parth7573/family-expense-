@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TouchableRipple, Text } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { appColors, radii, spacing, typography } from '../../theme/theme';
+import { IconCircle } from './IconCircle';
 
 interface ListRowProps {
   title: string;
   subtitle?: string;
   leading?: ReactNode;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  iconColor?: string;
+  iconBackgroundColor?: string;
   right?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -16,6 +21,9 @@ export function ListRow({
   title,
   subtitle,
   leading,
+  icon,
+  iconColor,
+  iconBackgroundColor,
   right,
   onPress,
   accessibilityLabel,
@@ -30,13 +38,24 @@ export function ListRow({
       borderless
     >
       <View style={styles.row}>
-        {leading ? <View style={styles.leading}>{leading}</View> : null}
+        {leading || icon ? (
+          <View style={styles.leading}>
+            {leading ??
+              (icon ? (
+                <IconCircle
+                  icon={icon}
+                  color={iconColor}
+                  backgroundColor={iconBackgroundColor}
+                />
+              ) : null)}
+          </View>
+        ) : null}
         <View style={styles.copy}>
-          <Text variant="titleMedium" style={styles.title}>
+          <Text variant="titleMedium" style={styles.title} numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
-            <Text variant="bodyMedium" style={styles.subtitle}>
+            <Text variant="bodyMedium" style={styles.subtitle} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -50,7 +69,7 @@ export function ListRow({
 const styles = StyleSheet.create({
   ripple: { borderRadius: radii.small },
   row: {
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -59,6 +78,6 @@ const styles = StyleSheet.create({
   leading: { alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: spacing.xs },
   title: { color: appColors.text, fontSize: typography.body, fontWeight: '600' },
-  subtitle: { color: appColors.secondaryText, fontSize: typography.body },
+  subtitle: { color: appColors.secondaryText, fontSize: typography.caption },
   right: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { getDashboardSummary, getMonthlyTrend } from '../controllers/dashboard.controller';
+import {
+  getDashboardHomeExtras,
+  getDashboardSummary,
+  getMonthlyTrend,
+} from '../controllers/dashboard.controller';
 import { authMiddleware, requireFamilyMember } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { emptyParamsSchema } from '../validators/auth.validators';
@@ -19,6 +23,15 @@ dashboardRouter.get(
     query: dashboardSummaryQuerySchema,
   }),
   getDashboardSummary,
+);
+
+dashboardRouter.get(
+  '/home-extras',
+  validate({
+    params: emptyParamsSchema,
+    query: dashboardSummaryQuerySchema,
+  }),
+  getDashboardHomeExtras,
 );
 
 dashboardRouter.get(

@@ -27,8 +27,17 @@ jest.mock('../models/ExpenseCategory.model', () => ({
   ExpenseCategoryModel: { collection: { name: 'expensecategories' } },
 }));
 
+jest.mock('../models/FamilyDocument.model', () => ({
+  FamilyDocumentModel: { aggregate: jest.fn() },
+}));
+
+jest.mock('../models/Budget.model', () => ({
+  BudgetModel: { aggregate: jest.fn() },
+}));
+
 import { app } from '../app';
-import { getIstDateParts, getIstMonthRange } from '../utils/istDateRange';
+import { summarizeFamilyActivity } from '../controllers/dashboard.controller';
+import { getIstDateParts, getIstDayRange, getIstMonthRange } from '../utils/istDateRange';
 
 const userA = {
   _id: 'aaaaaaaaaaaaaaaaaaaaaaaa',
@@ -59,6 +68,12 @@ const { FamilyMemberModel } = jest.requireMock('../models/FamilyMember.model') a
 };
 const { ExpenseModel } = jest.requireMock('../models/Expense.model') as {
   ExpenseModel: { aggregate: jest.Mock };
+};
+const { FamilyDocumentModel } = jest.requireMock('../models/FamilyDocument.model') as {
+  FamilyDocumentModel: { aggregate: jest.Mock };
+};
+const { BudgetModel } = jest.requireMock('../models/Budget.model') as {
+  BudgetModel: { aggregate: jest.Mock };
 };
 
 function dashboardRequest(path: string) {
@@ -101,6 +116,29 @@ function getAggregatePipelines(): Array<Array<Record<string, unknown>>> {
   return ExpenseModel.aggregate.mock.calls.map(([pipeline]) => pipeline);
 }
 
+function dateKey(parts: { year: number; month: number; day: number }): string {
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
+function mockHomeExtrasResponses({
+  activityDays = [],
+  upcomingDocuments = [],
+  budget = [],
+  monthSpend = [],
+}: {
+  activityDays?: unknown[];
+  upcomingDocuments?: unknown[];
+  budget?: unknown[];
+  monthSpend?: unknown[];
+} = {}) {
+  ExpenseModel.aggregate
+    .mockReset()
+    .mockResolvedValueOnce(activityDays)
+    .mockResolvedValueOnce(monthSpend);
+  FamilyDocumentModel.aggregate.mockReset().mockResolvedValueOnce(upcomingDocuments);
+  BudgetModel.aggregate.mockReset().mockResolvedValueOnce(budget);
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   firebaseAdminAuth.verifyIdToken.mockResolvedValue({
@@ -111,6 +149,8 @@ beforeEach(() => {
   FamilyMemberModel.findOne.mockResolvedValue(membershipA);
   FamilyModel.findOne.mockResolvedValue(familyA);
   mockSummaryResponses();
+  FamilyDocumentModel.aggregate.mockResolvedValue([]);
+  BudgetModel.aggregate.mockResolvedValue([]);
 });
 
 describe('Phase 4 dashboard endpoints', () => {
@@ -290,5 +330,108 @@ describe('Phase 4 dashboard endpoints', () => {
         },
       ]),
     );
+  });
+
+  it('returns family-scoped pulse, streak, upcoming documents, and daily safe-to-spend', async () => {
+    const now = new Date();
+    const today = getIstDateParts(now);
+    const todayDate = dateKey(today);
+    const todayRange = getIstDayRange(todayDate);
+    const yesterday = dateKey(
+      getIstDateParts(new Date(todayRange.start.getTime() - 24 * 60 * 60 * 1000)),
+    );
+    const expiryDate = new Date(todayRange.start.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const daysInMonth = new Date(Date.UTC(today.year, today.month, 0)).getUTCDate();
+
+    mockHomeExtrasResponses({
+      activityDays: [
+        { date: todayDate, userIds: [userA._id] },
+        { date: yesterday, userIds: ['bbbbbbbbbbbbbbbbbbbbbbbb'] },
+      ],
+      upcomingDocuments: [
+        { id: 'dddddddddddddddddddddddd', title: 'Insurance', expiryDate },
+      ],
+      budget: [{ totalBudgetPaise: 100000 }],
+      monthSpend: [{ totalPaise: 20000 }],
+    });
+
+    const response = await dashboardRequest(
+      `/api/v1/dashboard/home-extras?month=${today.month}&year=${today.year}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      addedTodayUserIds: [userA._id],
+      streakDays: 2,
+      upcomingDocuments: [
+        { id: 'dddddddddddddddddddddddd', title: 'Insurance', daysLeft: 2 },
+      ],
+      safeToSpendPaise: Math.floor(80000 / (daysInMonth - today.day + 1)),
+    });
+
+    const activityPipeline = ExpenseModel.aggregate.mock.calls[0][0] as Array<
+      Record<string, unknown>
+    >;
+    expect(activityPipeline[0].$match).toEqual({
+      familyId: familyA._id,
+      isDeleted: false,
+      createdAt: { $lt: todayRange.end },
+    });
+    expect(JSON.stringify(activityPipeline)).toContain('Asia/Kolkata');
+
+    const documentMatch = FamilyDocumentModel.aggregate.mock.calls[0][0][0].$match;
+    expect(documentMatch).toEqual({
+      familyId: familyA._id,
+      isDeleted: false,
+      expiryDate: {
+        $gte: todayRange.start,
+        $lt: new Date(todayRange.start.getTime() + 31 * 24 * 60 * 60 * 1000),
+      },
+    });
+    expect(BudgetModel.aggregate.mock.calls[0][0][0].$match).toEqual({
+      familyId: familyA._id,
+      month: today.month,
+      year: today.year,
+    });
+    expect(ExpenseModel.aggregate.mock.calls[1][0][0].$match).toEqual(
+      expect.objectContaining({ familyId: familyA._id, isDeleted: false }),
+    );
+  });
+
+  it('rolls family activity over at the IST day boundary and keeps a yesterday streak', () => {
+    const activityDays = [
+      { date: '2026-02-01', userIds: [userA._id] },
+      { date: '2026-01-31', userIds: ['bbbbbbbbbbbbbbbbbbbbbbbb'] },
+    ];
+    const beforeMidnightIst = getIstDateParts(new Date('2026-02-01T18:29:59.999Z'));
+    const afterMidnightIst = getIstDateParts(new Date('2026-02-01T18:30:00.000Z'));
+
+    expect(dateKey(beforeMidnightIst)).toBe('2026-02-01');
+    expect(dateKey(afterMidnightIst)).toBe('2026-02-02');
+    expect(summarizeFamilyActivity(activityDays, dateKey(beforeMidnightIst))).toEqual({
+      addedTodayUserIds: [userA._id],
+      streakDays: 2,
+    });
+    expect(summarizeFamilyActivity(activityDays, dateKey(afterMidnightIst))).toEqual({
+      addedTodayUserIds: [],
+      streakDays: 2,
+    });
+  });
+
+  it('returns zero activity and a null safe-to-spend value when extras are empty', async () => {
+    const current = getIstDateParts(new Date());
+    mockHomeExtrasResponses();
+
+    const response = await dashboardRequest(
+      `/api/v1/dashboard/home-extras?month=${current.month}&year=${current.year}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({
+      addedTodayUserIds: [],
+      streakDays: 0,
+      upcomingDocuments: [],
+      safeToSpendPaise: null,
+    });
   });
 });

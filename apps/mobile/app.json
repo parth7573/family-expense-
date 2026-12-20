@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Family Expense Manager",
+    "name": "GharKhata",
     "slug": "family-expense-manager",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -26,8 +26,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Family Expense Manager to choose images for family documents and expense receipts.",
-          "cameraPermission": "Allow Family Expense Manager to take photos of family documents and expense receipts.",
+          "photosPermission": "Allow GharKhata to choose images for family documents and expense receipts.",
+          "cameraPermission": "Allow GharKhata to take photos of family documents and expense receipts.",
           "microphonePermission": false
         }
       ],

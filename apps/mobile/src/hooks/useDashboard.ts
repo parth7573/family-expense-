@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getDashboardSummary, getMonthlyTrend } from '../services/api/dashboard';
+import { getDashboardHomeExtras, getDashboardSummary } from '../services/api/dashboard';
 import { subscribeToExpenseMutations } from '../services/api/expenses';
-import type { DashboardSummary, MonthlyTrendPoint } from '../services/api/types';
+import type { DashboardHomeExtras, DashboardSummary } from '../services/api/types';
 import { friendlyError } from '../utils/friendlyError';
 
 export function useDashboard(month: number, year: number) {
@@ -10,7 +10,7 @@ export function useDashboard(month: number, year: number) {
   const translateRef = useRef(t);
   translateRef.current = t;
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [monthlyTrend, setMonthlyTrend] = useState<MonthlyTrendPoint[]>([]);
+  const [extras, setExtras] = useState<DashboardHomeExtras | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [requestVersion, setRequestVersion] = useState(0);
@@ -26,11 +26,11 @@ export function useDashboard(month: number, year: number) {
     setLoading(true);
     setError('');
 
-    void Promise.all([getDashboardSummary(month, year), getMonthlyTrend()])
-      .then(([nextSummary, nextTrend]) => {
+    void Promise.all([getDashboardSummary(month, year), getDashboardHomeExtras(month, year)])
+      .then(([nextSummary, nextExtras]) => {
         if (!active) return;
         setSummary(nextSummary);
-        setMonthlyTrend(nextTrend);
+        setExtras(nextExtras);
       })
       .catch((loadError: unknown) => {
         if (active) setError(friendlyError(loadError, translateRef.current));
@@ -44,5 +44,5 @@ export function useDashboard(month: number, year: number) {
     };
   }, [month, requestVersion, year]);
 
-  return { summary, monthlyTrend, loading, error, refresh };
+  return { summary, extras, loading, error, refresh };
 }
