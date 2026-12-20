@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDashboardSummary, getMonthlyTrend } from '../services/api/dashboard';
 import { subscribeToExpenseMutations } from '../services/api/expenses';
@@ -7,6 +7,8 @@ import { friendlyError } from '../utils/friendlyError';
 
 export function useDashboard(month: number, year: number) {
   const { t } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [monthlyTrend, setMonthlyTrend] = useState<MonthlyTrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ export function useDashboard(month: number, year: number) {
         setMonthlyTrend(nextTrend);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -40,7 +42,7 @@ export function useDashboard(month: number, year: number) {
     return () => {
       active = false;
     };
-  }, [month, requestVersion, t, year]);
+  }, [month, requestVersion, year]);
 
   return { summary, monthlyTrend, loading, error, refresh };
 }

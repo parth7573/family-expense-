@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +31,8 @@ type Props = NativeStackScreenProps<ExpenseStackParamList, 'ExpenseDetail'>;
 
 export function ExpenseDetailScreen({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const { user, family } = useAuth();
   const [expense, setExpense] = useState<Expense | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,11 +47,11 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
     try {
       setExpense(await getExpense(route.params.expenseId));
     } catch (loadError) {
-      setError(friendlyError(loadError, t));
+      setError(friendlyError(loadError, translateRef.current));
     } finally {
       setLoading(false);
     }
-  }, [route.params.expenseId, t]);
+  }, [route.params.expenseId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -76,7 +78,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
               await deleteExpense(route.params.expenseId);
               navigation.goBack();
             } catch (deleteError) {
-              setError(friendlyError(deleteError, t));
+              setError(friendlyError(deleteError, translateRef.current));
             } finally {
               setBusy(false);
             }

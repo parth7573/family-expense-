@@ -8,6 +8,8 @@ const PAGE_SIZE = 20;
 
 export function useInfiniteExpenses(filters: ExpenseFilters) {
   const { t } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [pagination, setPagination] = useState<ExpensePagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,9 @@ export function useInfiniteExpenses(filters: ExpenseFilters) {
         setPagination(result.pagination);
       })
       .catch((loadError: unknown) => {
-        if (requestId.current === currentRequest) setError(friendlyError(loadError, t));
+        if (requestId.current === currentRequest) {
+          setError(friendlyError(loadError, translateRef.current));
+        }
       })
       .finally(() => {
         if (requestId.current === currentRequest) setLoading(false);
@@ -50,7 +54,6 @@ export function useInfiniteExpenses(filters: ExpenseFilters) {
     filters.minAmountPaise,
     filters.maxAmountPaise,
     refreshVersion,
-    t,
   ]);
 
   const loadMore = useCallback(async () => {
@@ -68,12 +71,12 @@ export function useInfiniteExpenses(filters: ExpenseFilters) {
       setExpenses((current) => [...current, ...result.expenses]);
       setPagination(result.pagination);
     } catch (loadError) {
-      setError(friendlyError(loadError, t));
+      setError(friendlyError(loadError, translateRef.current));
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [filters, loading, pagination, t]);
+  }, [filters, loading, pagination]);
 
   const refresh = useCallback(() => {
     setRefreshVersion((current) => current + 1);

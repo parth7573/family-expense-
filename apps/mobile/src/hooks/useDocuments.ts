@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FamilyDocumentType } from '@family-expense-manager/shared';
 import { getDocuments } from '../services/api/documents';
@@ -9,6 +9,8 @@ export type DocumentFilter = FamilyDocumentType | 'bills' | '';
 
 export function useDocuments(search: string, type: DocumentFilter) {
   const { t } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const [documents, setDocuments] = useState<FamilyDocument[]>([]);
   const [pagination, setPagination] = useState<DocumentPagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,11 +31,11 @@ export function useDocuments(search: string, type: DocumentFilter) {
       setDocuments((current) => [...current, ...result.documents]);
       setPagination(result.pagination);
     } catch (loadError) {
-      setError(friendlyError(loadError, t));
+      setError(friendlyError(loadError, translateRef.current));
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, pagination, search, t, type]);
+  }, [loadingMore, pagination, search, type]);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +48,7 @@ export function useDocuments(search: string, type: DocumentFilter) {
         setPagination(result.pagination);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -54,7 +56,7 @@ export function useDocuments(search: string, type: DocumentFilter) {
     return () => {
       active = false;
     };
-  }, [revision, search, t, type]);
+  }, [revision, search, type]);
 
   return { documents, loading, loadingMore, error, refresh, loadMore };
 }

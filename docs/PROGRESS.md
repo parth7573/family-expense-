@@ -36,3 +36,12 @@
 ## Known bugs (fix before Phase 7)
 - Documents: tapping the photo does not open full screen viewer (detail/list tap)
 - Documents: PDF upload shows an error (check multer file type, mobile document picker mime, Cloudinary resource_type "raw"/"image" for PDFs)
+
+## Pending (user feedback, do in UI redesign pass)
+- Home: remove duplicate charts (monthly + daily). Charts live only in Reports. Home gets: Budget card, Insight card, Expiring documents card, Recent transactions
+- BUG: Tapping Profile tab sometimes opens Family Documents instead of Profile home (reset Profile stack on tab press)
+- BUG: Document photo tap does not open full screen viewer
+- BUG: PDF upload in Documents shows error
+- UI: Amount shows 0 placeholder, save bar solid background, headers need structure (title/subtitle/action), consistent spacing/type scale, section grouping, icon-text padding
+- Quick stats labels truncated, "Paid by" repeated, Documents search icon/selected chip/floating add button, Profile family card spacing
+- Hindi/Gujarati overflow check everywhere

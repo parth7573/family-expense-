@@ -97,7 +97,7 @@ export function ReportsScreen({ navigation }: Props) {
   };
 
   const openBudget = useCallback(() => {
-    navigation.navigate('Profile', {
+    navigation.navigate('ProfileStack', {
       screen: 'Budget',
       params: { month: selectedPeriod.month, year: selectedPeriod.year },
     });

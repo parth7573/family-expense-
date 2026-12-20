@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { subscribeToBudgetMutations } from '../services/api/budgets';
 import { subscribeToExpenseMutations } from '../services/api/expenses';
@@ -10,6 +10,8 @@ export type ReportMode = 'monthly' | 'yearly';
 
 export function useReports(month: number, year: number, mode: ReportMode) {
   const { t } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
   const [yearly, setYearly] = useState<YearlyReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +41,7 @@ export function useReports(month: number, year: number, mode: ReportMode) {
         });
     void load
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -47,7 +49,7 @@ export function useReports(month: number, year: number, mode: ReportMode) {
     return () => {
       active = false;
     };
-  }, [mode, month, requestVersion, t, year]);
+  }, [mode, month, requestVersion, year]);
 
   return { monthly, yearly, loading, error, refresh };
 }

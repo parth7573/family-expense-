@@ -50,7 +50,7 @@ import {
 } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
-type Props = NativeStackScreenProps<ProfileStackParamList, 'Profile'>;
+type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
 type Language = 'en' | 'hi' | 'gu';
 
 export function ProfileScreen({ navigation }: Props) {

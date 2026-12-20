@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getBudget,
@@ -10,6 +10,8 @@ import { friendlyError } from '../utils/friendlyError';
 
 export function useBudget(month: number, year: number) {
   const { t } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const [data, setData] = useState<BudgetSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,7 +37,7 @@ export function useBudget(month: number, year: number) {
         if (active) setData(nextData);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -43,7 +45,7 @@ export function useBudget(month: number, year: number) {
     return () => {
       active = false;
     };
-  }, [month, requestVersion, t, year]);
+  }, [month, requestVersion, year]);
 
   return { data, loading, error, refresh };
 }

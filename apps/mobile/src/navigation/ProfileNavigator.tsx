@@ -12,7 +12,7 @@ const Stack = createNativeStackNavigator<ProfileStackParamList>();
 export function ProfileNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="ProfileHome" component={ProfileScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="FamilyDocuments" component={FamilyDocumentsScreen} />
       <Stack.Screen name="DocumentForm" component={DocumentFormScreen} />

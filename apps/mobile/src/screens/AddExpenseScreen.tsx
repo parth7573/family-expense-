@@ -68,6 +68,8 @@ export function AddExpenseScreen() {
 
 export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormProps) {
   const { t, i18n } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const { user, family } = useAuth();
   const {
     categories,
@@ -153,7 +155,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         setReceiptRemoved(false);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoadingExpense(false);
@@ -162,7 +164,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
     return () => {
       active = false;
     };
-  }, [expenseId, t]);
+  }, [expenseId]);
 
   const handleCreateCategory = async () => {
     const categoryName = newCategoryName.trim();

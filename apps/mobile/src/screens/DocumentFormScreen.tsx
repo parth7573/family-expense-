@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FAMILY_DOCUMENT_TYPES, type FamilyDocumentType } from '@family-expense-manager/shared';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Chip, ProgressBar, Switch, Text } from 'react-native-paper';
@@ -28,6 +28,8 @@ const NOTICE_KEY = 'family-documents-sensitive-notice-v1';
 
 export function DocumentFormScreen({ navigation, route }: Props) {
   const { t, i18n } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const documentId = route.params?.documentId;
   const [document, setDocument] = useState<FamilyDocument | null>(null);
   const [loading, setLoading] = useState(Boolean(documentId));
@@ -68,7 +70,7 @@ export function DocumentFormScreen({ navigation, route }: Props) {
         setReminderEnabled(loaded.reminderEnabled);
       })
       .catch((loadError: unknown) => {
-        if (active) setError(friendlyError(loadError, t));
+        if (active) setError(friendlyError(loadError, translateRef.current));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -76,7 +78,7 @@ export function DocumentFormScreen({ navigation, route }: Props) {
     return () => {
       active = false;
     };
-  }, [documentId, t]);
+  }, [documentId]);
 
   const chooseImage = async (source: 'camera' | 'gallery') => {
     try {

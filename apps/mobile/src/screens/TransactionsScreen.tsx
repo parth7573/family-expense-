@@ -25,7 +25,7 @@ import { appColors, componentSizes, radii, shadows, spacing, typography } from '
 import { formatPaise, parseRupeesToPaise } from '../utils/currency';
 import { getExpenseCategoryLabel } from '../utils/expensePresentation';
 
-type Props = NativeStackScreenProps<ExpenseStackParamList, 'Transactions'>;
+type Props = NativeStackScreenProps<ExpenseStackParamList, 'TransactionsList'>;
 type PaymentFilter = PaymentMethod | '';
 
 interface FilterDraft {
@@ -59,15 +59,14 @@ export function TransactionsScreen({ navigation, route }: Props) {
   const [filterVisible, setFilterVisible] = useState(false);
   const [filterError, setFilterError] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const lastDisplayedError = useRef('');
   const firstFocus = useRef(true);
+  const { categoryId, memberId, month, year } = route.params ?? {};
 
   useEffect(() => {
-    const params = route.params;
-    if (!params) return;
-
-    const { categoryId, memberId, month, year } = params;
+    if (!categoryId && !memberId && (month === undefined || year === undefined)) return;
     const monthRange =
-      month && year
+      month !== undefined && year !== undefined
         ? {
             dateFrom: `${year}-${String(month).padStart(2, '0')}-01`,
             dateTo: `${year}-${String(month).padStart(2, '0')}-${String(
@@ -86,7 +85,7 @@ export function TransactionsScreen({ navigation, route }: Props) {
       month: undefined,
       year: undefined,
     });
-  }, [navigation, route.params]);
+  }, [categoryId, memberId, month, navigation, year]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -116,7 +115,14 @@ export function TransactionsScreen({ navigation, route }: Props) {
   );
 
   useEffect(() => {
-    if (error) setErrorMessage(error);
+    if (!error) {
+      lastDisplayedError.current = '';
+      return;
+    }
+    if (error !== lastDisplayedError.current) {
+      lastDisplayedError.current = error;
+      setErrorMessage(error);
+    }
   }, [error]);
 
   const openFilters = () => {

@@ -16,14 +16,14 @@ export type FamilyStackParamList = {
 
 export type MainTabParamList = {
   Home: undefined;
-  Transactions: NavigatorScreenParams<ExpenseStackParamList>;
+  TransactionsStack: NavigatorScreenParams<ExpenseStackParamList>;
   AddExpense: undefined;
   Reports: undefined;
-  Profile: NavigatorScreenParams<ProfileStackParamList>;
+  ProfileStack: NavigatorScreenParams<ProfileStackParamList>;
 };
 
 export type ExpenseStackParamList = {
-  Transactions:
+  TransactionsList:
     | {
         categoryId?: string;
         memberId?: string;
@@ -36,7 +36,7 @@ export type ExpenseStackParamList = {
 };
 
 export type ProfileStackParamList = {
-  Profile: undefined;
+  ProfileHome: undefined;
   EditProfile: undefined;
   FamilyDocuments: undefined;
   DocumentForm: { documentId?: string } | undefined;

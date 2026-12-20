@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'DocumentDetail'>;
 
 export function DocumentDetailScreen({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const { user, family } = useAuth();
   const [document, setDocument] = useState<FamilyDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,11 +45,11 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
       setDocument(await getDocument(route.params.documentId));
       setImageRevision((value) => value + 1);
     } catch (loadError) {
-      setError(friendlyError(loadError, t));
+      setError(friendlyError(loadError, translateRef.current));
     } finally {
       setLoading(false);
     }
-  }, [route.params.documentId, t]);
+  }, [route.params.documentId]);
 
   useFocusEffect(
     useCallback(() => {

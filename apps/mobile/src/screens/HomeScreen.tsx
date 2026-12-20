@@ -75,8 +75,8 @@ export function HomeScreen() {
 
   const openHistory = useCallback(
     (filter?: { categoryId?: string; memberId?: string }) => {
-      navigation.navigate('Transactions', {
-        screen: 'Transactions',
+      navigation.navigate('TransactionsStack', {
+        screen: 'TransactionsList',
         params: {
           ...filter,
           month: selectedMonth.month,
@@ -135,7 +135,7 @@ export function HomeScreen() {
 
   const openRecentExpense = useCallback(
     (expense: DashboardRecentExpense) => {
-      navigation.navigate('Transactions', {
+      navigation.navigate('TransactionsStack', {
         screen: 'ExpenseDetail',
         params: { expenseId: expense.id },
       });
@@ -252,7 +252,7 @@ export function HomeScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() =>
-              navigation.navigate('Profile', { screen: 'FamilyDocuments' })
+              navigation.navigate('ProfileStack', { screen: 'FamilyDocuments' })
             }
             style={styles.documentsShortcut}
           >
@@ -278,7 +278,7 @@ export function HomeScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() =>
-                navigation.navigate('Profile', {
+                navigation.navigate('ProfileStack', {
                   screen: 'Budget',
                   params: { month: currentMonth.month, year: currentMonth.year },
                 })

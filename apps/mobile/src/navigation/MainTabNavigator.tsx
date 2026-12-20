@@ -76,7 +76,7 @@ export function MainTabNavigator() {
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: t('app.home') }} />
       <Tab.Screen
-        name="Transactions"
+        name="TransactionsStack"
         component={TransactionsNavigator}
         options={{ tabBarLabel: t('app.historyLabel') }}
       />
@@ -91,7 +91,7 @@ export function MainTabNavigator() {
         options={{ tabBarLabel: t('app.reports') }}
       />
       <Tab.Screen
-        name="Profile"
+        name="ProfileStack"
         component={ProfileNavigator}
         options={{ tabBarLabel: t('app.profile') }}
       />
@@ -125,9 +125,9 @@ function getTabIcon(
 ): keyof typeof MaterialCommunityIcons.glyphMap {
   const icons = {
     Home: focused ? 'home' : 'home-outline',
-    Transactions: 'format-list-bulleted',
+    TransactionsStack: 'format-list-bulleted',
     Reports: focused ? 'chart-box' : 'chart-box-outline',
-    Profile: focused ? 'account' : 'account-outline',
+    ProfileStack: focused ? 'account' : 'account-outline',
   } as const;
 
   return icons[routeName];

@@ -15,7 +15,7 @@ export function TransactionsNavigator() {
         contentStyle: { backgroundColor: appColors.primary },
       }}
     >
-      <Stack.Screen name="Transactions" component={TransactionsScreen} />
+      <Stack.Screen name="TransactionsList" component={TransactionsScreen} />
       <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
       <Stack.Screen name="EditExpense" component={EditExpenseScreen} />
     </Stack.Navigator>
