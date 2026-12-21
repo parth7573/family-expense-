@@ -5,7 +5,8 @@ import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { appColors, dashboardLayout, radii, spacing, typography } from '../../theme/theme';
+import { appColors, dashboardLayout, spacing, typography } from '../../theme/theme';
+import { Logo } from './Logo';
 
 interface HeroHeaderProps extends PropsWithChildren {
   title: string;
@@ -64,11 +65,7 @@ export function HeroHeader({
           ]}
         >
           <View style={styles.topRow}>
-            {logo ?? (
-              <View style={styles.logo}>
-                <Text style={styles.logoText}>G</Text>
-              </View>
-            )}
+            {logo ?? <Logo />}
             <View style={styles.titleCopy}>
               <Text style={styles.title} numberOfLines={2} adjustsFontSizeToFit>
                 {title}
@@ -106,15 +103,6 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  logo: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
-  logoText: { color: appColors.primary, fontSize: typography.title, fontWeight: '800' },
   titleCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
   title: {
     color: appColors.surface,

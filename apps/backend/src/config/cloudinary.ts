@@ -19,6 +19,7 @@ export async function uploadCloudinaryAsset(
   buffer: Buffer,
   folder: string,
   resourceType: 'image' | 'raw',
+  format?: string,
 ): Promise<StoredCloudinaryAsset> {
   const uploaded = await new Promise<{
     public_id: string;
@@ -30,6 +31,7 @@ export async function uploadCloudinaryAsset(
       {
         folder,
         resource_type: resourceType,
+        ...(resourceType === 'raw' && format ? { format } : {}),
         type: 'authenticated',
         overwrite: false,
         unique_filename: true,

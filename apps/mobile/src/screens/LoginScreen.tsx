@@ -1,17 +1,20 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
+  AppCard,
   AppTextInput,
-  HeaderHero,
+  CompactHero,
+  CompactHeroBody,
   PrimaryButton,
   ScreenContainer,
   TextButton,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
-import { appColors } from '../theme/theme';
+import { appColors, spacing } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -46,52 +49,71 @@ export function LoginScreen({ navigation }: Props) {
   const visibleError = error || authError;
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
         title={t('auth.welcomeBack')}
-        subtitle={t('app.welcomeDescription')}
-        onBack={() => navigation.goBack()}
-        backLabel={t('common.back')}
-      >
-        <AppTextInput
-          label={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          textContentType="emailAddress"
-          disabled={submitting}
-        />
-        <AppTextInput
-          label={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="password"
-          textContentType="password"
-          disabled={submitting}
-        />
-        <TextButton
-          label={t('auth.forgotPassword')}
-          onPress={() => navigation.navigate('ForgotPassword')}
-          disabled={submitting}
-          style={{ alignSelf: 'flex-end' }}
-        />
-        {visibleError ? <Text style={{ color: appColors.danger }}>{visibleError}</Text> : null}
-        <PrimaryButton
-          label={submitting ? t('auth.signingIn') : t('app.login')}
-          onPress={submit}
-          loading={submitting}
-          disabled={submitting}
-        />
-        <TextButton
-          label={`${t('auth.noAccount')} ${t('app.register')}`}
-          onPress={() => navigation.navigate('Register')}
-          disabled={submitting}
-          style={{ alignSelf: 'center' }}
-        />
-      </HeaderHero>
+        subtitle={t('auth.loginSubtitle')}
+      />
+      <CompactHeroBody>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AppCard>
+          <AppTextInput
+            label={t('auth.email')}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            disabled={submitting}
+          />
+          <AppTextInput
+            label={t('auth.password')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            textContentType="password"
+            disabled={submitting}
+          />
+          <TextButton
+            label={t('auth.forgotPassword')}
+            onPress={() => navigation.navigate('ForgotPassword')}
+            disabled={submitting}
+            style={styles.forgotLink}
+          />
+          {visibleError ? <Text style={{ color: appColors.danger }}>{visibleError}</Text> : null}
+          <PrimaryButton
+            label={submitting ? t('auth.signingIn') : t('app.login')}
+            onPress={submit}
+            loading={submitting}
+            disabled={submitting}
+          />
+          </AppCard>
+          <TextButton
+            label={`${t('auth.noAccount')} ${t('app.register')}`}
+            onPress={() => navigation.navigate('Register')}
+            disabled={submitting}
+            style={styles.centeredLink}
+          />
+        </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  content: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
+  forgotLink: { alignSelf: 'flex-end' },
+  centeredLink: { alignSelf: 'center' },
+});

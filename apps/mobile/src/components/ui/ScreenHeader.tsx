@@ -7,10 +7,11 @@ import { appColors, componentSizes, iconSizes, spacing, typography } from '../..
 
 interface ScreenHeaderProps {
   title: string;
-  onBack: () => void;
+  onBack?: () => void;
   backAccessibilityLabel?: string;
   close?: boolean;
   rightAction?: ReactNode;
+  safeAreaTop?: boolean;
 }
 
 export function ScreenHeader({
@@ -19,24 +20,28 @@ export function ScreenHeader({
   backAccessibilityLabel,
   close = false,
   rightAction,
+  safeAreaTop = true,
 }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
+  const topInset = safeAreaTop ? insets.top : 0;
   return (
-    <View style={[styles.header, { height: componentSizes.touchTarget + spacing.sm + insets.top, paddingTop: insets.top }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={backAccessibilityLabel}
-        onPress={onBack}
-        hitSlop={spacing.xs}
-        style={styles.action}
-      >
-        <MaterialCommunityIcons
-          name={close ? 'close' : 'arrow-left'}
-          size={iconSizes.medium}
-          color={appColors.text}
-        />
-      </Pressable>
-      <Text style={styles.title} numberOfLines={2}>
+    <View style={[styles.header, { height: componentSizes.touchTarget + spacing.sm + topInset, paddingTop: topInset }]}>
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={backAccessibilityLabel}
+          onPress={onBack}
+          hitSlop={spacing.xs}
+          style={styles.action}
+        >
+          <MaterialCommunityIcons
+            name={close ? 'close' : 'arrow-left'}
+            size={iconSizes.medium}
+            color={appColors.text}
+          />
+        </Pressable>
+      ) : null}
+      <Text style={[styles.title, !onBack && styles.titleInset]} numberOfLines={2}>
         {title}
       </Text>
       <View style={styles.right}>{rightAction}</View>
@@ -63,6 +68,7 @@ const styles = StyleSheet.create({
     fontSize: typography.title,
     fontWeight: '700',
   },
+  titleInset: { paddingLeft: spacing.screen },
   right: {
     width: componentSizes.touchTarget,
     alignItems: 'center',

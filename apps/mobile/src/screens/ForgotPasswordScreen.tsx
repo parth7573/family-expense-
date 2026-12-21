@@ -1,11 +1,19 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
-import { AppTextInput, HeaderHero, PrimaryButton, ScreenContainer } from '../components/ui';
+import {
+  AppCard,
+  AppTextInput,
+  CompactHero,
+  CompactHeroBody,
+  PrimaryButton,
+  ScreenContainer,
+} from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
 import { sendPasswordReset } from '../services/api/auth';
-import { appColors } from '../theme/theme';
+import { appColors, spacing } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
@@ -36,31 +44,49 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
         title={t('auth.forgotTitle')}
-        subtitle={t('auth.forgotDescription')}
+        subtitle={t('auth.forgotSubtitle')}
         onBack={() => navigation.goBack()}
-        backLabel={t('common.back')}
-      >
-        <AppTextInput
-          label={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          disabled={submitting}
-        />
-        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
-        {sent ? <Text style={{ color: appColors.success }}>{t('auth.resetEmailSent')}</Text> : null}
-        <PrimaryButton
-          label={t('auth.sendResetLink')}
-          onPress={submit}
-          loading={submitting}
-          disabled={submitting}
-        />
-      </HeaderHero>
+        backAccessibilityLabel={t('common.back')}
+      />
+      <CompactHeroBody>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AppCard>
+          <AppTextInput
+            label={t('auth.email')}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            disabled={submitting}
+          />
+          {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+          {sent ? <Text style={{ color: appColors.success }}>{t('auth.resetEmailSent')}</Text> : null}
+          <PrimaryButton
+            label={t('auth.sendResetLink')}
+            onPress={submit}
+            loading={submitting}
+            disabled={submitting}
+          />
+          </AppCard>
+        </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
+});

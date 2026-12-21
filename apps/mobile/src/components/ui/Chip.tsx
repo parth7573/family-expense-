@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ColorValue, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from 'react-native-paper';
 import {
@@ -18,6 +18,7 @@ interface ChipProps {
   removeAccessibilityLabel?: string;
   compact?: boolean;
   style?: ViewStyle;
+  labelColor?: ColorValue;
 }
 
 export function Chip({
@@ -28,11 +29,17 @@ export function Chip({
   removeAccessibilityLabel,
   compact = false,
   style,
+  labelColor,
 }: ChipProps) {
   const content = (
     <>
       <Text
-        style={[styles.label, compact && styles.compactLabel, selected ? styles.selectedLabel : null]}
+        style={[
+          styles.label,
+          compact && styles.compactLabel,
+          selected ? styles.selectedLabel : null,
+          labelColor ? { color: labelColor } : null,
+        ]}
         numberOfLines={1}
         ellipsizeMode="tail"
       >

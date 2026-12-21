@@ -23,8 +23,7 @@
 
 ## Pending UI polish (later)
 
-- Profile: Family card spacing/structure (gap between members list, invite box, buttons; align badge and "..." menu)
-- Check long email handling, Hindi/Gujarati text overflow
+- Verify long Hindi/Gujarati text and narrow-screen layouts on device
 
 ## Next
 
@@ -34,14 +33,14 @@
 - Pending: Phase 5 Documents, Phase 6 Budget + Monthly PDF report, then UI redesign pass
 
 ## Known bugs (fix before Phase 7)
-- Documents: tapping the photo does not open full screen viewer (detail/list tap)
-- Documents: PDF upload shows an error (check multer file type, mobile document picker mime, Cloudinary resource_type "raw"/"image" for PDFs)
+- Resolved: Profile tab now returns to `ProfileHome`; the Documents shortcut still opens `FamilyDocuments` through the Profile stack.
+- Resolved: document detail images and expense receipts open in a shared full-screen viewer; expired image URLs are refetched once.
+- Resolved: PDF uploads normalize mobile MIME/filename, copy Android `content://` files into app cache, let Axios set the multipart boundary, validate PDF magic bytes, and store as authenticated Cloudinary `raw` assets with matching signing/deletion resource types.
+- Resolved: upload failures now include safe backend diagnostics (URLs/credentials redacted); backend error codes are returned, and mobile surfaces code `4000` as a document-upload failure.
 
 ## Pending (user feedback, do in UI redesign pass)
 - Home: remove duplicate charts (monthly + daily). Charts live only in Reports. Home gets: Budget card, Insight card, Expiring documents card, Recent transactions
-- BUG: Tapping Profile tab sometimes opens Family Documents instead of Profile home (reset Profile stack on tab press)
-- BUG: Document photo tap does not open full screen viewer
-- BUG: PDF upload in Documents shows error
+- Profile, documents, auth, and family-onboarding UI pass: updated navigation reset, image viewer, PDF handling, screen headers, cards, and localized onboarding/profile links. Latest revision uses the compact gradient hero on Profile, Auth, Family, and Documents screens; Home, Reports, and Welcome retain their existing hero designs.
 - UI: Amount shows 0 placeholder, save bar solid background, headers need structure (title/subtitle/action), consistent spacing/type scale, section grouping, icon-text padding
 - Quick stats labels truncated, "Paid by" repeated, Documents search icon/selected chip/floating add button, Profile family card spacing
 - Hindi/Gujarati overflow check everywhere

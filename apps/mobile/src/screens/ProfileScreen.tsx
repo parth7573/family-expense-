@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   IconButton,
@@ -18,8 +18,10 @@ import {
   AppCard,
   AppTextInput,
   Avatar,
+  CompactHero,
+  CompactHeroBody,
   EmptyState,
-  HeaderHero,
+  IconCircle,
   ListRow,
   PrimaryButton,
   RoleBadge,
@@ -41,8 +43,6 @@ import { useAuth } from '../store/AuthContext';
 import i18n from '../i18n';
 import {
   appColors,
-  avatarSizes,
-  componentSizes,
   radii,
   shadows,
   spacing,
@@ -233,24 +233,21 @@ export function ProfileScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
-        title={user?.name ?? t('app.profile')}
-        subtitle={user?.email ?? ''}
-        subtitleStyle={styles.headerEmail}
-        subtitleNumberOfLines={1}
-        subtitleEllipsizeMode="middle"
-        accessoryPosition="leading"
-        accessory={
-          user ? (
-            <View style={styles.headerAvatarSlot}>
-              <View style={styles.headerAvatarScale}>
-                <Avatar name={user.name} imageUri={user.profileImage} size="md" tint="mint" />
-              </View>
-            </View>
-          ) : null
-        }
-      >
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
+        profile={{
+          name: user?.name ?? t('app.profile'),
+          email: user?.email ?? '',
+          familyName: family?.family.name,
+          imageUri: user?.profileImage,
+        }}
+      />
+      <CompactHeroBody>
+        <ScrollView
+          style={styles.profileScroll}
+          contentContainerStyle={styles.profileContent}
+          keyboardShouldPersistTaps="handled"
+        >
         {family ? (
           <AppCard>
             <View style={styles.familyHeading}>
@@ -393,13 +390,6 @@ export function ProfileScreen({ navigation }: Props) {
                 </View>
               </View>
             ) : null}
-            <SecondaryButton
-              label={t('family.leaveFamily')}
-              onPress={confirmLeave}
-              disabled={busy}
-              style={styles.dangerOutline}
-              labelStyle={styles.dangerLabel}
-            />
           </AppCard>
         ) : (
           <AppCard>
@@ -410,74 +400,63 @@ export function ProfileScreen({ navigation }: Props) {
         <AppCard>
           <SectionTitle title={t('profile.settings')} />
           <ListRow
-            title={t('common.language')}
-            subtitle={languageName(user?.language ?? 'en', t)}
-            leading={
-              <View style={[styles.settingIconCircle, { backgroundColor: appColors.lavender }]}>
-                <MaterialCommunityIcons name="translate" size={22} color={appColors.primary} />
-              </View>
-            }
-            right={
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={24}
-                color={appColors.secondaryText}
-              />
-            }
-            onPress={() => setLanguageDialogVisible(true)}
+            title={t('profile.documentsLink')}
+            subtitle={t('documents.shortcutSubtitle')}
+            leading={<IconCircle icon="folder-lock-outline" backgroundColor={appColors.sky} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('FamilyDocuments')}
+          />
+          <ListRow
+            title={t('budget.title')}
+            leading={<IconCircle icon="wallet-outline" backgroundColor={appColors.butter} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('Budget')}
           />
           <ListRow
             title={t('profile.editProfile')}
             subtitle={t('profile.editProfileSubtitle')}
-            leading={
-              <View style={[styles.settingIconCircle, { backgroundColor: appColors.mint }]}>
-                <MaterialCommunityIcons
-                  name="account-edit-outline"
-                  size={22}
-                  color={appColors.primary}
-                />
-              </View>
-            }
-            right={
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={24}
-                color={appColors.secondaryText}
-              />
-            }
+            leading={<IconCircle icon="account-edit-outline" backgroundColor={appColors.mint} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
             onPress={() => navigation.navigate('EditProfile')}
           />
           <ListRow
-            title={t('documents.title')}
-            subtitle={t('documents.shortcutSubtitle')}
-            leading={
-              <View style={[styles.settingIconCircle, { backgroundColor: appColors.sky }]}>
-                <MaterialCommunityIcons
-                  name="folder-lock-outline"
-                  size={22}
-                  color={appColors.primary}
-                />
-              </View>
-            }
-            right={
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={24}
-                color={appColors.secondaryText}
-              />
-            }
-            onPress={() => navigation.navigate('FamilyDocuments')}
+            title={t('common.language')}
+            subtitle={languageName(user?.language ?? 'en', t)}
+            leading={<IconCircle icon="translate" backgroundColor={appColors.lavender} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => setLanguageDialogVisible(true)}
+          />
+          <ListRow
+            title={t('profile.notifications')}
+            leading={<IconCircle icon="bell-outline" backgroundColor={appColors.peach} />}
+            right={<Text style={styles.comingSoon}>{t('profile.comingSoon')}</Text>}
           />
         </AppCard>
 
-        <SecondaryButton label={t('profile.logout')} onPress={confirmLogout} disabled={busy} />
-        <TextButton
-          label={t('profile.deleteAccount')}
-          onPress={confirmDeleteAccount}
-          disabled={busy}
-          textColor={appColors.danger}
-          style={styles.deleteButton}
-        />
+        <AppCard title={t('profile.dangerZone')}>
+          <TextButton
+            label={t('profile.logout')}
+            onPress={confirmLogout}
+            disabled={busy}
+            textColor={appColors.secondaryText}
+          />
+          {family ? (
+            <TextButton
+              label={t('family.leaveFamily')}
+              onPress={confirmLeave}
+              disabled={busy}
+              textColor={appColors.danger}
+            />
+          ) : null}
+          <SecondaryButton
+            label={t('profile.deleteAccount')}
+            onPress={confirmDeleteAccount}
+            disabled={busy}
+            textColor={appColors.danger}
+            buttonColor={appColors.dangerSurface}
+            outlineColor={appColors.danger}
+          />
+        </AppCard>
         <Snackbar visible={Boolean(error)} onDismiss={() => setError('')}>
           {error}
         </Snackbar>
@@ -544,7 +523,8 @@ export function ProfileScreen({ navigation }: Props) {
             </View>
           </Modal>
         </Portal>
-      </HeaderHero>
+        </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
@@ -562,16 +542,12 @@ function languageName(language: Language, translate: (key: string) => string): s
 }
 
 const styles = StyleSheet.create({
-  headerAvatarSlot: {
-    width: componentSizes.buttonHeight + spacing.lg,
-    height: componentSizes.buttonHeight + spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
+  profileScroll: { flex: 1 },
+  profileContent: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxl,
   },
-  headerAvatarScale: {
-    transform: [{ scale: (componentSizes.buttonHeight + spacing.lg) / avatarSizes.md }],
-  },
-  headerEmail: { fontSize: typography.caption, lineHeight: typography.caption + spacing.sm },
   familyHeading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -601,17 +577,8 @@ const styles = StyleSheet.create({
   },
   buttonRow: { width: '100%', flexDirection: 'row', gap: spacing.sm },
   flexButton: { flex: 1, minWidth: 0 },
-  memberRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  deleteButton: { alignSelf: 'center' },
-  dangerOutline: { borderColor: appColors.danger },
-  dangerLabel: { color: appColors.danger },
-  settingIconCircle: {
-    width: componentSizes.buttonHeight - spacing.lg,
-    height: componentSizes.buttonHeight - spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-  },
+  memberRight: { width: 132, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
+  comingSoon: { color: appColors.secondaryText, fontSize: typography.caption },
   error: { color: appColors.danger },
   familyNameSheet: {
     position: 'absolute',

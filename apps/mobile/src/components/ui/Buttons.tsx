@@ -1,10 +1,13 @@
 import type { ComponentProps } from 'react';
+import type { ColorValue } from 'react-native';
 import { Button } from 'react-native-paper';
 import { appColors, componentSizes, radii, spacing, typography } from '../../theme/theme';
 
 type PaperButtonProps = Omit<ComponentProps<typeof Button>, 'children' | 'mode'> & {
   label: string;
 };
+
+type SecondaryButtonProps = PaperButtonProps & { outlineColor?: ColorValue };
 
 export function PrimaryButton({
   label,
@@ -37,19 +40,22 @@ export function SecondaryButton({
   style,
   contentStyle,
   labelStyle,
+  textColor = appColors.primary,
+  outlineColor,
   ...props
-}: PaperButtonProps) {
+}: SecondaryButtonProps) {
   return (
     <Button
       {...props}
       mode="outlined"
       style={[
         { borderRadius: componentSizes.buttonRadius, minHeight: componentSizes.buttonHeight },
+        outlineColor ? { borderWidth: 1, borderColor: outlineColor } : null,
         style,
       ]}
       contentStyle={[{ height: componentSizes.buttonHeight }, contentStyle]}
       labelStyle={[{ fontSize: typography.body, fontWeight: '700' }, labelStyle]}
-      textColor={appColors.primary}
+      textColor={textColor}
       accessibilityRole="button"
     >
       {label}
@@ -57,7 +63,14 @@ export function SecondaryButton({
   );
 }
 
-export function TextButton({ label, style, contentStyle, labelStyle, ...props }: PaperButtonProps) {
+export function TextButton({
+  label,
+  style,
+  contentStyle,
+  labelStyle,
+  textColor = appColors.primary,
+  ...props
+}: PaperButtonProps) {
   return (
     <Button
       {...props}
@@ -65,7 +78,7 @@ export function TextButton({ label, style, contentStyle, labelStyle, ...props }:
       style={[{ minHeight: 48, borderRadius: radii.large }, style]}
       contentStyle={[{ minHeight: 48, paddingHorizontal: spacing.md }, contentStyle]}
       labelStyle={[{ fontSize: typography.body, fontWeight: '600' }, labelStyle]}
-      textColor={appColors.primary}
+      textColor={textColor}
       accessibilityRole="button"
     >
       {label}

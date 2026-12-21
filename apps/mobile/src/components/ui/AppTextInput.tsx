@@ -1,6 +1,7 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import { appColors, componentSizes, radii, spacing, typography } from '../../theme/theme';
 
 type PaperTextInputProps = Omit<ComponentProps<typeof TextInput>, 'label' | 'mode'> & {
@@ -14,8 +15,12 @@ export function AppTextInput({
   accessibilityLabel,
   style,
   outlineStyle,
+  secureTextEntry,
+  right,
   ...props
 }: PaperTextInputProps) {
+  const { t } = useTranslation();
+  const [passwordVisible, setPasswordVisible] = useState(false);
   return (
     <View style={styles.container}>
       {label ? (
@@ -25,6 +30,20 @@ export function AppTextInput({
       ) : null}
       <TextInput
         {...props}
+        secureTextEntry={secureTextEntry && !passwordVisible}
+        right={
+          secureTextEntry
+            ? (
+                <TextInput.Icon
+                  icon={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
+                  onPress={() => setPasswordVisible((visible) => !visible)}
+                  accessibilityLabel={
+                    passwordVisible ? t('auth.hidePassword') : t('auth.showPassword')
+                  }
+                />
+              )
+            : right
+        }
         mode="outlined"
         style={[styles.input, style]}
         outlineStyle={[styles.outline, outlineStyle]}

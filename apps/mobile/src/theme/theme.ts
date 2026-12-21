@@ -5,6 +5,10 @@ export const appColors = {
   primaryDark: '#006B47',
   heroBottom: '#2FB27F',
   heroText: '#D8F3E8',
+  heroSubtitle: 'rgba(255,255,255,0.8)',
+  heroAction: 'rgba(255,255,255,0.16)',
+  heroChipBackground: 'rgba(255,255,255,0.18)',
+  heroChipBorder: 'rgba(255,255,255,0.36)',
   accent: '#00D075',
   accentTint: '#DDF8EB',
   background: '#F4F6F8',
@@ -15,6 +19,7 @@ export const appColors = {
   border: '#E6EBEF',
   success: '#00B365',
   danger: '#E5484D',
+  dangerSurface: '#FDEEEF',
   warning: '#F5A524',
   lavender: '#E3D9F7',
   peach: '#FBE9DA',
@@ -25,6 +30,7 @@ export const appColors = {
   outline: '#E6EBEF',
   surfaceVariant: '#EEF1F4',
   chartBar: '#DDE3E8',
+  viewerBackground: '#101010',
 } as const;
 
 export const spacing = {
@@ -53,6 +59,9 @@ export const typography = {
   subtitle: 17,
   heading: 22,
   hero: 36,
+  compactHeroTitle: 28,
+  compactHeroSubtitle: 14,
+  compactHeroProfileEmail: 13,
   caption: 13,
   section: 22,
   amount: 36,
@@ -122,6 +131,7 @@ export const shadows = {
 
 export const componentSizes = {
   buttonHeight: 56,
+  compactHeroHeight: 150,
   buttonRadius: 28,
   touchTarget: 48,
   categoryCircle: 56,
@@ -155,6 +165,7 @@ export const componentSizes = {
   documentDetailHeight: 320,
   skeletonRow: 64,
   tab: 11,
+  tabBarHeight: 76,
 } as const;
 
 export const layout = {

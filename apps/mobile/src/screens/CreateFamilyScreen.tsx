@@ -1,11 +1,19 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
-import { AppTextInput, HeaderHero, PrimaryButton, ScreenContainer } from '../components/ui';
+import {
+  AppCard,
+  AppTextInput,
+  CompactHero,
+  CompactHeroBody,
+  PrimaryButton,
+  ScreenContainer,
+} from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { createFamily } from '../services/api/families';
-import { appColors } from '../theme/theme';
+import { appColors, spacing } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'CreateFamily'>;
@@ -39,36 +47,47 @@ export function CreateFamilyScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
         title={t('family.createTitle')}
-        subtitle={t('family.createDescription')}
+        subtitle={t('family.createSubtitle')}
         onBack={() => navigation.goBack()}
-        backLabel={t('common.back')}
-      >
-        <AppTextInput
-          label={t('family.familyName')}
-          value={name}
-          onChangeText={setName}
-          maxLength={100}
-          disabled={submitting}
-        />
-        <AppTextInput
-          label={t('profile.profileImage')}
-          value={profileImage}
-          onChangeText={setProfileImage}
-          autoCapitalize="none"
-          keyboardType="url"
-          disabled={submitting}
-        />
-        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
-        <PrimaryButton
-          label={submitting ? t('family.creating') : t('family.createOption')}
-          onPress={submit}
-          loading={submitting}
-          disabled={submitting}
-        />
-      </HeaderHero>
+        backAccessibilityLabel={t('common.back')}
+      />
+      <CompactHeroBody>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <AppCard>
+          <AppTextInput
+            label={t('family.familyName')}
+            value={name}
+            onChangeText={setName}
+            maxLength={100}
+            disabled={submitting}
+          />
+          <AppTextInput
+            label={t('profile.profileImage')}
+            value={profileImage}
+            onChangeText={setProfileImage}
+            autoCapitalize="none"
+            keyboardType="url"
+            disabled={submitting}
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <PrimaryButton
+            label={submitting ? t('family.creating') : t('family.createOption')}
+            onPress={submit}
+            loading={submitting}
+            disabled={submitting}
+          />
+        </AppCard>
+      </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  error: { color: appColors.danger },
+});

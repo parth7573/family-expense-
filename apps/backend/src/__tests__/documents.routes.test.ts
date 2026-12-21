@@ -177,6 +177,96 @@ describe('family document routes', () => {
     expect(uploadCloudinaryAsset).not.toHaveBeenCalled();
   });
 
+  it('uploads PDF documents as raw Cloudinary assets and signs them with the stored format', async () => {
+    const pdfAsset = {
+      publicId: 'private/policy',
+      resourceType: 'raw',
+      format: 'pdf',
+      bytes: 12,
+    };
+    const createdDocument = {
+      _id: documentId,
+      familyId: familyA,
+      uploadedBy: { _id: userA, displayName: 'Member A', profileImage: null },
+      title: 'Insurance policy',
+      type: 'insurance',
+      image: pdfAsset,
+      notes: null,
+      expiryDate: null,
+      reminderEnabled: false,
+      isDeleted: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      populate: jest.fn().mockResolvedValue(undefined),
+    };
+    mocked(uploadCloudinaryAsset).mockResolvedValueOnce(pdfAsset);
+    mocked(FamilyDocumentModel.create).mockResolvedValueOnce([createdDocument]);
+
+    const response = await auth(request(app).post('/api/v1/documents'))
+      .field('title', 'Insurance policy')
+      .field('type', 'insurance')
+      .attach('file', Buffer.from('%PDF-1.7\n'), {
+        filename: 'policy.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(response.status).toBe(201);
+    expect(uploadCloudinaryAsset).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      `families/${familyA}/documents`,
+      'raw',
+      'pdf',
+    );
+    expect(getSignedAssetUrl).toHaveBeenNthCalledWith(1, pdfAsset);
+    expect(getSignedAssetUrl).toHaveBeenNthCalledWith(2, pdfAsset);
+    expect(response.body.data.document.image.format).toBe('pdf');
+    expect(response.body.data.document.image.thumbnailUrl).toBe('https://signed.test/full');
+  });
+
+  it('logs safe upload diagnostics and returns the backend error code', async () => {
+    const cloudinaryError = Object.assign(
+      new Error('Cloudinary request failed: https://api.cloudinary.test/upload?api_key=secret&signature=signed'),
+      { code: '4000', http_code: 400 },
+    );
+    mocked(uploadCloudinaryAsset).mockRejectedValueOnce(cloudinaryError);
+    const errorLog = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      const response = await auth(request(app).post('/api/v1/documents'))
+        .field('title', 'Policy')
+        .field('type', 'other')
+        .attach('file', Buffer.from([0xff, 0xd8, 0xff]), {
+          filename: 'policy.jpg',
+          contentType: 'image/jpeg',
+        });
+
+      expect(response.status).toBe(500);
+      expect(response.body.code).toBe('4000');
+      expect(response.body.message).toBe('An unexpected error occurred.');
+      const serializedLog = JSON.stringify(errorLog.mock.calls);
+      expect(serializedLog).toContain('Cloudinary request failed: [redacted-url]');
+      expect(serializedLog).not.toContain('secret');
+      expect(serializedLog).not.toContain('signed');
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it('allows PDFs up to 10 MB and rejects larger PDF files before Cloudinary upload', async () => {
+    const oversizedPdf = Buffer.alloc(10 * 1024 * 1024 + 1);
+    oversizedPdf.write('%PDF-1.7');
+    const response = await auth(request(app).post('/api/v1/documents'))
+      .field('title', 'Large PDF')
+      .field('type', 'other')
+      .attach('file', oversizedPdf, {
+        filename: 'large.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(response.status).toBe(413);
+    expect(uploadCloudinaryAsset).not.toHaveBeenCalled();
+  });
+
   it('enforces the 200-document family limit without uploading another asset', async () => {
     mocked(FamilyDocumentModel.countDocuments).mockResolvedValue(200);
     mocked(FamilyModel.updateOne)

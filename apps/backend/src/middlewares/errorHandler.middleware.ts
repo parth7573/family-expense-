@@ -31,9 +31,82 @@ export const errorHandlerMiddleware: ErrorRequestHandler = (error, _request, res
     statusCode = 400;
     message = 'Invalid resource identifier.';
     errors = [error.message];
-  } else {
-    console.error('Unhandled request error:', error);
   }
 
-  response.status(statusCode).json({ success: false, message, errors });
+  const code = errorCode(error);
+  const responseBody = {
+    success: false,
+    message,
+    errors,
+    ...(code === undefined ? {} : { code }),
+  };
+  const diagnostic = redactDiagnostic({
+    method: _request.method,
+    path: _request.path,
+    statusCode,
+    error: errorDetails(error),
+    response: responseBody,
+  });
+  if (statusCode >= 500) console.error('[api] Request failed:', diagnostic);
+  else console.warn('[api] Request rejected:', diagnostic);
+
+  response.status(statusCode).json(responseBody);
 };
+
+function errorCode(error: unknown): string | number | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' || typeof code === 'number' ? code : undefined;
+}
+
+function errorDetails(error: unknown): Record<string, unknown> {
+  if (error instanceof ZodError) {
+    return {
+      name: error.name,
+      message: 'Request validation failed.',
+      issueCount: error.issues.length,
+    };
+  }
+  if (error instanceof mongoose.Error.ValidationError) {
+    return { name: error.name, message: 'Database validation failed.' };
+  }
+  if (typeof error !== 'object' || error === null) return { message: String(error) };
+  const candidate = error as {
+    name?: unknown;
+    message?: unknown;
+    code?: unknown;
+    http_code?: unknown;
+  };
+  return {
+    name: typeof candidate.name === 'string' ? candidate.name : 'Error',
+    message: typeof candidate.message === 'string' ? candidate.message : String(error),
+    ...(typeof candidate.code === 'string' || typeof candidate.code === 'number'
+      ? { code: candidate.code }
+      : {}),
+    ...(typeof candidate.http_code === 'number' ? { httpCode: candidate.http_code } : {}),
+  };
+}
+
+function redactDiagnostic(value: unknown, key = ''): unknown {
+  if (
+    /(authorization|token|secret|signature|api.?key|password|url|uri|buffer|file)/i.test(key)
+  ) {
+    return '[redacted]';
+  }
+  if (typeof value === 'string') {
+    return value
+      .replace(/(?:https?|file|content):\/\/[^\s"'<>]+/gi, '[redacted-url]')
+      .replace(
+        /\b(api[_-]?key|api[_-]?secret|signature|token|password)\s*[:=]\s*[^,\s;&]+/gi,
+        '$1=[redacted]',
+      )
+      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer [redacted]');
+  }
+  if (Array.isArray(value)) return value.map((item) => redactDiagnostic(item));
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([field, item]) => [field, redactDiagnostic(item, field)]),
+    );
+  }
+  return value;
+}

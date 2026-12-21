@@ -1,13 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Modal, Portal, Snackbar, Text } from 'react-native-paper';
+import { Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   EmptyState,
+  ImageViewer,
   ListRow,
   PrimaryButton,
   ScreenHeader,
@@ -62,6 +65,28 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const canEdit = Boolean(
     expense && (expense.createdBy.id === user?.id || family?.role === 'admin'),
   );
+
+  const shareReceipt = async () => {
+    if (!expense?.receipt) return;
+    setBusy(true);
+    setError('');
+    try {
+      const localFile = `${FileSystem.cacheDirectory ?? ''}expense-receipt-${expense.id}.${expense.receipt.format}`;
+      const download = await FileSystem.downloadAsync(expense.receipt.url, localFile);
+      if (!(await Sharing.isAvailableAsync())) {
+        await Linking.openURL(expense.receipt.url);
+        return;
+      }
+      await Sharing.shareAsync(download.uri, {
+        mimeType: `image/${expense.receipt.format}`,
+        dialogTitle: t('documents.share'),
+      });
+    } catch (shareError) {
+      setError(friendlyError(shareError, translateRef.current));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const confirmDelete = () => {
     Alert.alert(t('expenses.deleteConfirmTitle'), t('expenses.deleteConfirmMessage'), [
@@ -255,33 +280,21 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
         <Snackbar visible={Boolean(error && expense)} onDismiss={() => setError('')}>
           {error}
         </Snackbar>
-        <Portal>
-          <Modal
+        {expense?.receipt ? (
+          <ImageViewer
             visible={receiptVisible}
-            onDismiss={() => setReceiptVisible(false)}
-            contentContainerStyle={styles.receiptModal}
-          >
-            {expense?.receipt ? (
-              <ScrollView
-                minimumZoomScale={1}
-                maximumZoomScale={3}
-                centerContent
-                contentContainerStyle={styles.receiptZoom}
-              >
-                <Image
-                  source={{ uri: expense.receipt.url }}
-                  style={styles.receiptFullImage}
-                  resizeMode="contain"
-                  onError={() => {
-                    if (receiptUrlRefreshAttempted) return;
-                    setReceiptUrlRefreshAttempted(true);
-                    void loadExpense();
-                  }}
-                />
-              </ScrollView>
-            ) : null}
-          </Modal>
-        </Portal>
+            uri={expense.receipt.url}
+            closeLabel={t('common.close')}
+            shareLabel={t('documents.share')}
+            onClose={() => setReceiptVisible(false)}
+            onShare={() => void shareReceipt()}
+            onImageError={() => {
+              if (receiptUrlRefreshAttempted) return;
+              setReceiptUrlRefreshAttempted(true);
+              void loadExpense();
+            }}
+          />
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -318,13 +331,4 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surfaceVariant,
   },
   receiptImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  receiptModal: {
-    height: '85%',
-    margin: spacing.lg,
-    overflow: 'hidden',
-    borderRadius: radii.card,
-    backgroundColor: appColors.surface,
-  },
-  receiptZoom: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  receiptFullImage: { width: '100%', height: '100%' },
 });

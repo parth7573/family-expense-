@@ -17,6 +17,7 @@ import {
   HeroHeader,
   IconCircle,
   ListRow,
+  Logo,
   PrimaryButton,
   ProgressBar,
   QuickStatsCard,
@@ -149,6 +150,7 @@ export function HomeScreen() {
         <HeroHeader
           title={t('dashboard.greeting', { name: user?.name ?? '' })}
           subtitle={family?.family.name}
+          logo={<Logo />}
         rightAction={
           <Pressable
             accessibilityRole="button"

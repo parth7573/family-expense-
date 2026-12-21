@@ -5,12 +5,14 @@ import { useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Chip, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
+  Chip,
+  CompactHero,
+  CompactHeroBody,
   EmptyState,
-  HeaderHero,
   PrimaryButton,
   SecondaryButton,
   ScreenContainer,
@@ -24,6 +26,7 @@ import {
   componentSizes,
   iconSizes,
   radii,
+  shadows,
   spacing,
   typography,
 } from '../theme/theme';
@@ -52,7 +55,7 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
     navigation.navigate('DocumentDetail', { documentId: document.id });
 
   const header = (
-    <View style={styles.listHeader}>
+    <AppCard style={styles.listHeader}>
       <View style={styles.search}>
         <AppTextInput
           accessibilityLabel={t('documents.search')}
@@ -61,6 +64,7 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
           placeholder={t('documents.search')}
           left={<MaterialCommunityIcons name="magnify" size={iconSizes.medium} color={appColors.secondaryText} />}
           autoCapitalize="none"
+          style={styles.searchInput}
         />
       </View>
       <FlatList
@@ -71,34 +75,39 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
         contentContainerStyle={styles.chips}
         renderItem={({ item }) => (
           <Chip
+            label={t(`documents.filters.${item.label}`)}
             selected={filter === item.key}
             onPress={() => setFilter(item.key)}
-            style={[styles.filterChip, filter === item.key && styles.selectedFilter]}
-            textStyle={styles.filterText}
-            showSelectedCheck={false}
-          >
-            {t(`documents.filters.${item.label}`)}
-          </Chip>
+            compact
+            style={styles.filterChip}
+          />
         )}
       />
-      <PrimaryButton
-        label={t('documents.add')}
-        icon="plus"
-        onPress={() => navigation.navigate('DocumentForm')}
-      />
-    </View>
+    </AppCard>
   );
 
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero title={t('documents.title')} onBack={navigation.goBack} backLabel={t('common.back')}>
-        {loading && documents.length === 0 ? (
-          <>
-            {header}
-            <SkeletonPlaceholder lines={5} />
-          </>
-        ) : (
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <View style={styles.screen}>
+        <CompactHero
+          title={t('documents.title')}
+          subtitle={t('documents.shortcutSubtitle')}
+          onBack={navigation.goBack}
+          backAccessibilityLabel={t('common.back')}
+          rightAction={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('documents.add')}
+              onPress={() => navigation.navigate('DocumentForm')}
+              style={styles.headerAdd}
+            >
+              <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
+            </Pressable>
+          }
+        />
+        <CompactHeroBody>
           <FlatList
+            style={styles.list}
             data={documents}
             keyExtractor={(item) => item.id}
             numColumns={2}
@@ -106,16 +115,25 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
             contentContainerStyle={styles.listContent}
             ListHeaderComponent={header}
             ListEmptyComponent={
-              error ? (
+              loading ? (
+                <SkeletonPlaceholder lines={5} />
+              ) : error ? (
                 <View style={styles.retry}>
                   <Text style={styles.errorText}>{error}</Text>
                   <PrimaryButton label={t('common.retry')} onPress={refresh} />
                 </View>
               ) : (
-                <EmptyState
-                  title={t('documents.emptyTitle')}
-                  description={t('documents.emptyDescription')}
-                />
+                <AppCard style={styles.emptyCard}>
+                  <EmptyState
+                    title={t('documents.emptyTitle')}
+                    description={t('documents.emptyDescription')}
+                  />
+                  <PrimaryButton
+                    label={t('documents.add')}
+                    icon="plus"
+                    onPress={() => navigation.navigate('DocumentForm')}
+                  />
+                </AppCard>
               )
             }
             ListFooterComponent={
@@ -146,8 +164,16 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
               />
             )}
           />
-        )}
-      </HeaderHero>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('documents.add')}
+            onPress={() => navigation.navigate('DocumentForm')}
+            style={styles.fab}
+          >
+            <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
+          </Pressable>
+        </CompactHeroBody>
+      </View>
     </ScreenContainer>
   );
 }
@@ -189,17 +215,23 @@ function DocumentCard({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.documentTitle} numberOfLines={2}>
+        <Text style={styles.documentTitle} numberOfLines={1}>
           {document.title}
         </Text>
-        <Text style={[styles.typeChip, { backgroundColor: appColors[tint] }]} numberOfLines={1}>
-          {translate(`documents.types.${document.type}`)}
-        </Text>
+        <Chip
+          label={translate(`documents.types.${document.type}`)}
+          compact
+          style={{
+            ...styles.typeChip,
+            backgroundColor: appColors[tint],
+            borderColor: appColors[tint],
+          }}
+        />
         <Text style={styles.uploader} numberOfLines={1}>
           {translate('documents.uploadedBy', { name: document.uploadedBy.name })}
         </Text>
         {document.expiryDate ? (
-          <Text style={styles.expiryDate} numberOfLines={1}>
+          <Text style={styles.expiryDate} numberOfLines={2}>
             {translate('documents.expiresOn', {
               date: formatExpenseDate(document.expiryDate, language),
             })}
@@ -221,18 +253,27 @@ function getDocumentTint(type: FamilyDocumentType): keyof typeof appColors {
 }
 
 const styles = StyleSheet.create({
-  listHeader: { gap: spacing.md, paddingBottom: spacing.md },
+  screen: { flex: 1, backgroundColor: appColors.background },
+  list: { flex: 1 },
+  headerAdd: {
+    width: componentSizes.touchTarget,
+    height: componentSizes.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: appColors.heroAction,
+  },
+  listHeader: { gap: spacing.md },
   search: { minHeight: componentSizes.historySearchHeight },
-  chips: { gap: spacing.sm, paddingVertical: spacing.xs },
-  filterChip: { minHeight: componentSizes.touchTarget, justifyContent: 'center' },
-  selectedFilter: { backgroundColor: appColors.accentTint },
-  filterText: { color: appColors.text, fontSize: typography.caption },
-  listContent: { gap: spacing.md, paddingBottom: spacing.xxl },
+  searchInput: { height: componentSizes.historySearchHeight },
+  chips: { gap: spacing.sm },
+  filterChip: { height: 36, minHeight: 36, paddingHorizontal: spacing.md },
+  listContent: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.xxl },
   gridRow: { gap: spacing.md },
   cardPressable: { flex: 1, minWidth: 0 },
   documentCard: { flex: 1, gap: spacing.sm, padding: spacing.md },
   preview: {
-    height: componentSizes.documentThumbnailHeight,
+    aspectRatio: 4 / 3,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -253,24 +294,28 @@ const styles = StyleSheet.create({
   expiredBadge: { color: appColors.danger, backgroundColor: appColors.rose },
   expiringBadge: { color: appColors.text, backgroundColor: appColors.butter },
   documentTitle: {
-    minHeight: componentSizes.documentTitleHeight,
     color: appColors.text,
     fontSize: typography.body,
-    lineHeight: typography.body + spacing.xs,
+    lineHeight: typography.body + spacing.sm,
     fontWeight: '700',
   },
-  typeChip: {
-    alignSelf: 'flex-start',
-    overflow: 'hidden',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    color: appColors.primary,
-    fontSize: typography.caption,
-  },
+  typeChip: { height: 36, minHeight: 36, alignSelf: 'flex-start' },
   uploader: { color: appColors.secondaryText, fontSize: typography.caption },
-  expiryDate: { color: appColors.secondaryText, fontSize: typography.caption },
+  expiryDate: { color: appColors.secondaryText, fontSize: typography.caption, lineHeight: typography.caption + spacing.xs },
   errorText: { color: appColors.danger, fontSize: typography.body },
   footerError: { alignItems: 'center', gap: spacing.sm, padding: spacing.md },
   retry: { gap: spacing.md, padding: spacing.xl },
+  emptyCard: { marginHorizontal: spacing.sm },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.md,
+    width: componentSizes.buttonHeight,
+    height: componentSizes.buttonHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: appColors.primary,
+    ...shadows.card,
+  },
 });

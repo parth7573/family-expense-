@@ -10,6 +10,15 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const parser = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  fileFilter: (_request, file, callback) => {
+    if (
+      ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)
+    ) {
+      callback(null, true);
+      return;
+    }
+    callback(new AppError('Choose a JPEG, PNG, WebP image, or PDF file.', 400));
+  },
 }).single('file');
 
 export const receiveUpload: RequestHandler = (request, response, next) => {
@@ -44,7 +53,7 @@ export function uploadMemoryFile(
   file: VerifiedUpload,
   folder: string,
 ): Promise<StoredCloudinaryAsset> {
-  return uploadCloudinaryAsset(file.buffer, folder, file.resourceType);
+  return uploadCloudinaryAsset(file.buffer, folder, file.resourceType, file.format);
 }
 
 export function validateDocumentUpload(request: Request): VerifiedUpload {
@@ -106,6 +115,6 @@ function detectFileType(buffer: Buffer): 'jpeg' | 'png' | 'webp' | 'pdf' | null 
   ) {
     return 'webp';
   }
-  if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') return 'pdf';
+  if (buffer.subarray(0, 4).toString('ascii') === '%PDF') return 'pdf';
   return null;
 }

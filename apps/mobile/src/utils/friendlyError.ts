@@ -19,10 +19,16 @@ const apiMessageKeys: Record<string, string> = {
   'Document not found.': 'errors.documentNotFound',
   'This family has reached the 200 document limit.': 'errors.documentLimit',
   'This file does not match a supported image or PDF type.': 'errors.invalidDocumentFile',
+  'Choose a JPEG, PNG, WebP image, or PDF file.': 'errors.invalidDocumentFile',
+  'Choose a document file to upload.': 'documents.fileRequired',
   'Images must be 5 MB or smaller.': 'errors.imageTooLarge',
   'PDF files must be 10 MB or smaller.': 'errors.pdfTooLarge',
   'Files must be 10 MB or smaller.': 'errors.uploadTooLarge',
   'Receipts must be JPEG, PNG, or WebP images.': 'errors.receiptImageOnly',
+};
+
+const localErrorKeys: Record<string, string> = {
+  'Could not access the selected PDF file.': 'documents.pdfReadFailed',
 };
 
 const firebaseCodeKeys: Record<string, string> = {
@@ -37,26 +43,70 @@ const firebaseCodeKeys: Record<string, string> = {
 };
 
 export function friendlyError(error: unknown, t: TFunction): string {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
+  if (
+    axios.isAxiosError<{
+      message?: unknown;
+      errors?: unknown;
+      code?: unknown;
+    }>(error)
+  ) {
     if (!error.response) return `${t('errors.network')} (no HTTP status)`;
 
-    const message = error.response.data?.message;
-    const key = message ? apiMessageKeys[message] : undefined;
-    const friendlyMessage = key
-      ? t(key)
-      : error.response.status === 401
-        ? t('errors.invalidCredential')
-        : error.response.status === 429
-          ? t('errors.tooManyRequests')
-          : t('errors.server');
+    const { message, errors, code } = error.response.data ?? {};
+    const messages = [message, ...getErrorMessages(errors)].filter(
+      (value): value is string => typeof value === 'string',
+    );
+    const knownKey = messages
+      .map((item) => apiMessageKeys[item])
+      .find((item): item is string => Boolean(item));
+    const isDocumentUpload = (error.config?.url ?? '').split('?')[0].includes('/documents');
+    const isKnownDocumentUploadFailure = String(code ?? error.code) === '4000' && isDocumentUpload;
+    const status = error.response.status;
 
-    return `${friendlyMessage} (HTTP ${error.response.status})`;
+    if (isKnownDocumentUploadFailure) {
+      return `${t('documents.uploadFailed')} (HTTP ${status}, code 4000)`;
+    }
+
+    const backendMessage = messages.find(
+      (item) =>
+        item !== 'An unexpected error occurred.' &&
+        item !== 'Request validation failed.',
+    );
+    const friendlyMessage = knownKey
+      ? t(knownKey)
+      : status === 401
+        ? t('errors.invalidCredential')
+        : status === 429
+          ? t('errors.tooManyRequests')
+          : status === 400
+            ? backendMessage ?? t('errors.requestInvalid')
+            : t('errors.server');
+    const codeSuffix = code === undefined ? '' : `, code ${String(code)}`;
+
+    return `${friendlyMessage} (HTTP ${status}${codeSuffix})`;
   }
 
   if (typeof error === 'object' && error !== null && 'code' in error) {
-    const key = firebaseCodeKeys[String(error.code)];
+    const code = String(error.code);
+    if (code === '4000') return t('documents.uploadFailed');
+    const key = firebaseCodeKeys[code];
+    if (key) return t(key);
+  }
+
+  if (error instanceof Error) {
+    const key = localErrorKeys[error.message];
     if (key) return t(key);
   }
 
   return t('errors.server');
+}
+
+function getErrorMessages(errors: unknown): string[] {
+  if (!Array.isArray(errors)) return [];
+  return errors.flatMap((item) => {
+    if (typeof item === 'string') return [item];
+    if (typeof item !== 'object' || item === null || !('message' in item)) return [];
+    const message = (item as { message?: unknown }).message;
+    return typeof message === 'string' ? [message] : [];
+  });
 }

@@ -1,20 +1,21 @@
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Share, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
-  HeaderHero,
+  CompactHero,
+  CompactHeroBody,
   PrimaryButton,
   ScreenContainer,
   SecondaryButton,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
-import { appColors, spacing, typography } from '../theme/theme';
+import { appColors, radii, spacing, typography } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'InviteCode'>;
@@ -49,14 +50,16 @@ export function InviteCodeScreen({ navigation, route }: Props) {
   };
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
         title={t('family.inviteTitle')}
-        subtitle={t('family.inviteDescription')}
+        subtitle={t('family.inviteSubtitle')}
         onBack={() => navigation.goBack()}
-        backLabel={t('common.back')}
-      >
-        <AppCard style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
+        backAccessibilityLabel={t('common.back')}
+      />
+      <CompactHeroBody>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <AppCard style={styles.codeCard}>
           <MaterialCommunityIcons
             name="account-group-outline"
             size={40}
@@ -74,7 +77,7 @@ export function InviteCodeScreen({ navigation, route }: Props) {
             />
           </View>
         </AppCard>
-        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <PrimaryButton
           label={t('common.continue')}
           onPress={continueToFamily}
@@ -84,18 +87,31 @@ export function InviteCodeScreen({ navigation, route }: Props) {
         <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)}>
           {t('family.copied')}
         </Snackbar>
-      </HeaderHero>
+      </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  codeCard: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+    backgroundColor: appColors.surface,
+    borderRadius: radii.card,
+  },
   code: {
     color: appColors.text,
     fontSize: typography.heading,
     fontWeight: '800' as const,
     letterSpacing: spacing.sm,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.field,
+    backgroundColor: appColors.surfaceVariant,
   },
   actions: { width: '100%', gap: spacing.sm },
-};
+  error: { color: appColors.danger },
+});

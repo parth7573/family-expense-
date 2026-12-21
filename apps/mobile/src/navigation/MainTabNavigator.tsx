@@ -30,7 +30,7 @@ export function MainTabNavigator() {
         tabBarLabelStyle: { fontSize: componentSizes.tab, fontWeight: '600' },
         tabBarItemStyle: { flex: 1, minWidth: 0 },
         tabBarStyle: {
-          height: 76,
+          height: componentSizes.tabBarHeight,
           paddingBottom: spacing.sm,
           paddingTop: spacing.sm,
           backgroundColor: appColors.surface,
@@ -94,6 +94,11 @@ export function MainTabNavigator() {
         name="ProfileStack"
         component={ProfileNavigator}
         options={{ tabBarLabel: t('app.profile') }}
+        listeners={({ navigation }) => ({
+          tabPress: () => {
+            navigation.navigate('ProfileStack', { screen: 'ProfileHome' });
+          },
+        })}
       />
     </Tab.Navigator>
   );

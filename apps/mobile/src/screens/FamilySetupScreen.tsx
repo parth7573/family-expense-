@@ -2,10 +2,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
-  HeaderHero,
+  CompactHero,
+  CompactHeroBody,
   PrimaryButton,
   ScreenContainer,
   SecondaryButton,
@@ -13,7 +15,7 @@ import {
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
-import { appColors, spacing } from '../theme/theme';
+import { appColors, iconSizes, spacing, typography } from '../theme/theme';
 import { friendlyError } from '../utils/friendlyError';
 
 type Props = NativeStackScreenProps<FamilyStackParamList, 'FamilySetup'>;
@@ -37,47 +39,60 @@ export function FamilySetupScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero title={t('family.setupTitle')} subtitle={t('family.setupDescription')}>
-        <AppCard>
-          <MaterialCommunityIcons name="home-group" size={32} color={appColors.primary} />
-          <Text variant="titleLarge" style={{ color: appColors.text, fontWeight: '700' }}>
-            {t('family.createOption')}
-          </Text>
-          <Text variant="bodyLarge" style={{ color: appColors.secondaryText }}>
-            {t('family.createOptionDescription')}
-          </Text>
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
+        title={t('family.setupTitle')}
+        subtitle={t('family.setupSubtitle')}
+      />
+      <CompactHeroBody>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.cards}>
+        <AppCard style={styles.optionCard}>
+          <MaterialCommunityIcons name="home-group" size={iconSizes.large} color={appColors.primary} />
+          <View style={styles.copy}>
+            <Text style={styles.title}>{t('family.createOption')}</Text>
+            <Text style={styles.optionDescription}>{t('family.createOptionDescription')}</Text>
+          </View>
           <PrimaryButton
             label={t('family.createOption')}
             onPress={() => navigation.navigate('CreateFamily')}
           />
         </AppCard>
-        <AppCard>
+        <AppCard style={styles.optionCard}>
           <MaterialCommunityIcons
             name="account-multiple-plus-outline"
-            size={32}
+            size={iconSizes.large}
             color={appColors.primary}
           />
-          <Text variant="titleLarge" style={{ color: appColors.text, fontWeight: '700' }}>
-            {t('family.joinOption')}
-          </Text>
-          <Text variant="bodyLarge" style={{ color: appColors.secondaryText }}>
-            {t('family.joinOptionDescription')}
-          </Text>
+          <View style={styles.copy}>
+            <Text style={styles.title}>{t('family.joinOption')}</Text>
+            <Text style={styles.optionDescription}>{t('family.joinOptionDescription')}</Text>
+          </View>
           <SecondaryButton
             label={t('family.joinOption')}
             onPress={() => navigation.navigate('JoinFamily')}
           />
         </AppCard>
-        {error ? <Text style={{ color: appColors.danger }}>{error}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <TextButton
           label={t('profile.logout')}
           onPress={handleLogout}
           loading={loggingOut}
           disabled={loggingOut}
-          style={{ alignSelf: 'center', marginTop: spacing.sm }}
+          style={styles.logout}
         />
-      </HeaderHero>
+        </ScrollView>
+      </CompactHeroBody>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  cards: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  optionCard: { flex: 1, justifyContent: 'center' },
+  copy: { gap: spacing.sm },
+  title: { color: appColors.text, fontSize: typography.title, fontWeight: '700' },
+  optionDescription: { color: appColors.secondaryText, fontSize: typography.body, lineHeight: typography.body + spacing.sm },
+  error: { color: appColors.danger },
+  logout: { alignSelf: 'center', marginTop: spacing.sm },
+});

@@ -1,17 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FAMILY_DOCUMENT_TYPES, type FamilyDocumentType } from '@family-expense-manager/shared';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Chip, ProgressBar, Switch, Text } from 'react-native-paper';
+import { ProgressBar, Switch, Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
-  HeaderHero,
+  Chip,
+  CompactHero,
+  CompactHeroBody,
   PrimaryButton,
   ScreenContainer,
 } from '../components/ui';
@@ -98,10 +101,11 @@ export function DocumentFormScreen({ navigation, route }: Props) {
       });
       if (result.canceled || !result.assets[0]) return;
       const picked = result.assets[0];
+      const uri = await copyPdfToCache(picked.uri);
       setFile({
-        uri: picked.uri,
-        name: picked.name,
-        type: picked.mimeType ?? 'application/pdf',
+        uri,
+        name: /\.pdf$/i.test(picked.name) ? picked.name : `${picked.name}.pdf`,
+        type: 'application/pdf',
         isPdf: true,
       });
     } catch (pickError) {
@@ -166,18 +170,38 @@ export function DocumentFormScreen({ navigation, route }: Props) {
 
   const previewUri = file?.uri ?? document?.image.thumbnailUrl ?? undefined;
 
+  const copyPdfToCache = async (uri: string): Promise<string> => {
+    if (!uri.toLowerCase().startsWith('content://')) return uri;
+    const cacheDirectory = FileSystem.cacheDirectory;
+    if (!cacheDirectory) throw new Error('Could not access the selected PDF file.');
+    const destination = `${cacheDirectory}family-document-${Date.now()}.pdf`;
+    try {
+      await FileSystem.copyAsync({ from: uri, to: destination });
+    } catch (copyError) {
+      console.error('Could not copy the selected PDF into app cache.', {
+        name: copyError instanceof Error ? copyError.name : 'UnknownError',
+      });
+      throw new Error('Could not access the selected PDF file.');
+    }
+    return destination;
+  };
+
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero
-        title={t(documentId ? 'documents.editTitle' : 'documents.addTitle')}
-        onBack={navigation.goBack}
-        backLabel={t('common.back')}
-      >
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <View style={styles.screen}>
+        <CompactHero
+          title={t(documentId ? 'documents.editTitle' : 'documents.addTitle')}
+          subtitle={t('documents.formSubtitle')}
+          onBack={() => navigation.goBack()}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <CompactHeroBody>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
           {noticeVisible ? (
             <AppCard style={styles.notice}>
               <MaterialCommunityIcons
@@ -188,26 +212,32 @@ export function DocumentFormScreen({ navigation, route }: Props) {
               <Text style={styles.noticeText}>{t('documents.sensitiveNotice')}</Text>
             </AppCard>
           ) : null}
-          {previewUri || file?.isPdf || (document && document.image.format === 'pdf') ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={openFileChoices}
-              style={styles.preview}
-            >
-              {file?.isPdf || (!file && document?.image.format === 'pdf') ? (
-                <MaterialCommunityIcons
-                  name="file-pdf-box"
-                  size={iconSizes.large}
-                  color={appColors.primary}
-                />
-              ) : previewUri ? (
-                <Image source={{ uri: previewUri }} style={styles.previewImage} />
-              ) : null}
-              <Text style={styles.changeFile}>{t('documents.changeFile')}</Text>
-            </Pressable>
-          ) : (
-            <PrimaryButton label={t('documents.chooseFile')} icon="camera-plus-outline" onPress={openFileChoices} />
-          )}
+          <AppCard style={styles.previewCard}>
+            {previewUri || file?.isPdf || (document && document.image.format === 'pdf') ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={openFileChoices}
+                style={styles.preview}
+              >
+                {file?.isPdf || (!file && document?.image.format === 'pdf') ? (
+                  <MaterialCommunityIcons
+                    name="file-pdf-box"
+                    size={iconSizes.large}
+                    color={appColors.primary}
+                  />
+                ) : previewUri ? (
+                  <Image source={{ uri: previewUri } } style={styles.previewImage} />
+                ) : null}
+                <Text style={styles.changeFile}>{t('documents.changeFile')}</Text>
+              </Pressable>
+            ) : (
+              <PrimaryButton
+                label={t('documents.chooseFile')}
+                icon="camera-plus-outline"
+                onPress={openFileChoices}
+              />
+            )}
+          </AppCard>
           {file ? (
             <Pressable
               accessibilityRole="button"
@@ -218,101 +248,111 @@ export function DocumentFormScreen({ navigation, route }: Props) {
               <Text style={styles.removeText}>{t('documents.removeFile')}</Text>
             </Pressable>
           ) : null}
-          <AppTextInput
-            label={t('documents.titleField')}
-            value={title}
-            onChangeText={setTitle}
-            editable={!saving && !loading}
-            maxLength={160}
-          />
-          <Text style={styles.fieldLabel}>{t('documents.type')}</Text>
-          <View style={styles.typeChoices}>
-            {typeChoices.map((choice) => (
-              <Chip
-                key={choice}
-                selected={type === choice}
-                onPress={() => setType(choice)}
-                style={[styles.typeChip, type === choice && styles.selectedTypeChip]}
-                showSelectedCheck={false}
-              >
-                {t(`documents.types.${choice}`)}
-              </Chip>
-            ))}
-          </View>
-          <AppTextInput
-            label={t('documents.notes')}
-            value={notes}
-            onChangeText={setNotes}
-            multiline
-            numberOfLines={3}
-            editable={!saving && !loading}
-            maxLength={1000}
-          />
-          <View style={styles.expiryRow}>
-            <View style={styles.expiryCopy}>
-              <Text style={styles.fieldLabel}>{t('documents.expiryDate')}</Text>
-              <Text style={styles.expiryValue}>
-                {expiryDate
-                  ? formatExpenseDate(expiryDate.toISOString(), i18n.language)
-                  : t('documents.noExpiry')}
-              </Text>
-            </View>
-            <PrimaryButton
-              label={t(expiryDate ? 'documents.changeExpiry' : 'documents.addExpiry')}
-              icon="calendar"
-              onPress={() => setDatePickerVisible(true)}
-              style={styles.dateButton}
+          <AppCard style={styles.fieldsCard}>
+            <AppTextInput
+              label={t('documents.titleField')}
+              value={title}
+              onChangeText={setTitle}
+              editable={!saving && !loading}
+              maxLength={160}
             />
-            {expiryDate ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('documents.clearExpiry')}
-                onPress={() => setExpiryDate(null)}
-                style={styles.clearExpiry}
-              >
-                <MaterialCommunityIcons name="close" size={iconSizes.medium} color={appColors.secondaryText} />
-              </Pressable>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>{t('documents.type')}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={styles.typeChoices}>
+                  {typeChoices.map((choice) => (
+                    <Chip
+                      key={choice}
+                      label={t(`documents.types.${choice}`)}
+                      selected={type === choice}
+                      onPress={() => setType(choice)}
+                      compact
+                      style={styles.typeChip}
+                    />
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+            <AppTextInput
+              label={t('documents.notes')}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              numberOfLines={3}
+              editable={!saving && !loading}
+              maxLength={1000}
+            />
+            <View style={styles.expiryRow}>
+              <View style={styles.expiryCopy}>
+                <Text style={styles.fieldLabel}>{t('documents.expiryDate')}</Text>
+                <Text style={styles.expiryValue}>
+                  {expiryDate
+                    ? formatExpenseDate(expiryDate.toISOString(), i18n.language)
+                    : t('documents.noExpiry')}
+                </Text>
+              </View>
+              <PrimaryButton
+                label={t(expiryDate ? 'documents.changeExpiry' : 'documents.addExpiry')}
+                icon="calendar"
+                onPress={() => setDatePickerVisible(true)}
+                style={styles.dateButton}
+              />
+              {expiryDate ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('documents.clearExpiry')}
+                  onPress={() => setExpiryDate(null)}
+                  style={styles.clearExpiry}
+                >
+                  <MaterialCommunityIcons name="close" size={iconSizes.medium} color={appColors.secondaryText} />
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={styles.reminderRow}>
+              <View style={styles.reminderCopy}>
+                <Text style={styles.fieldLabel}>{t('documents.remindMe')}</Text>
+                <Text style={styles.hint}>{t('documents.remindersHint')}</Text>
+              </View>
+              <Switch
+                value={reminderEnabled}
+                onValueChange={setReminderEnabled}
+                disabled={!expiryDate || saving}
+              />
+            </View>
+            {datePickerVisible ? (
+              <DateTimePicker
+                value={expiryDate ?? new Date()}
+                mode="date"
+                minimumDate={new Date(0)}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={handleDateChange}
+              />
             ) : null}
-          </View>
-          <AppCard style={styles.reminderCard}>
-            <View style={styles.reminderCopy}>
-              <Text style={styles.fieldLabel}>{t('documents.remindMe')}</Text>
-              <Text style={styles.hint}>{t('documents.remindersHint')}</Text>
-            </View>
-            <Switch
-              value={reminderEnabled}
-              onValueChange={setReminderEnabled}
-              disabled={!expiryDate || saving}
-            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
           </AppCard>
-          {datePickerVisible ? (
-            <DateTimePicker
-              value={expiryDate ?? new Date()}
-              mode="date"
-              minimumDate={new Date(0)}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={handleDateChange}
+          </ScrollView>
+          <View style={styles.saveBar}>
+            {saving ? <ProgressBar progress={progress} color={appColors.primary} /> : null}
+            <PrimaryButton
+              label={t('common.save')}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={saving || loading}
             />
-          ) : null}
-          {saving ? <ProgressBar progress={progress} color={appColors.primary} /> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <PrimaryButton
-            label={t('common.save')}
-            onPress={() => void save()}
-            loading={saving}
-            disabled={saving || loading}
-          />
-        </ScrollView>
-      </HeaderHero>
+          </View>
+        </CompactHeroBody>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: appColors.background },
   scroll: { flex: 1 },
-  content: { gap: spacing.lg, paddingBottom: spacing.xxl },
+  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xl },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noticeText: { flex: 1, color: appColors.secondaryText, fontSize: typography.caption },
+  previewCard: { padding: spacing.md },
   preview: {
     height: componentSizes.documentPreviewHeight,
     alignItems: 'center',
@@ -341,17 +381,26 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   removeText: { color: appColors.danger, fontSize: typography.body },
+  fieldsCard: { gap: spacing.lg, padding: spacing.lg },
+  fieldGroup: { gap: spacing.sm },
   fieldLabel: { color: appColors.text, fontSize: typography.body, fontWeight: '700' },
-  typeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  typeChip: { minHeight: componentSizes.touchTarget, justifyContent: 'center' },
-  selectedTypeChip: { backgroundColor: appColors.accentTint },
-  expiryRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  expiryCopy: { flex: 1, gap: spacing.xs },
+  typeChoices: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.sm },
+  typeChip: { height: 36, minHeight: 36 },
+  expiryRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  expiryCopy: { flexGrow: 1, flexBasis: 120, gap: spacing.xs },
   expiryValue: { color: appColors.secondaryText, fontSize: typography.body },
   dateButton: { width: componentSizes.expiryDateButtonWidth },
   clearExpiry: { width: componentSizes.touchTarget, height: componentSizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
-  reminderCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   reminderCopy: { flex: 1, gap: spacing.xs },
   hint: { color: appColors.secondaryText, fontSize: typography.caption },
   error: { color: appColors.danger, fontSize: typography.body },
+  saveBar: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: appColors.border,
+    backgroundColor: appColors.surface,
+  },
 });

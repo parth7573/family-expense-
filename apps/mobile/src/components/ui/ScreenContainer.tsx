@@ -6,13 +6,25 @@ import { appColors, spacing } from '../../theme/theme';
 interface ScreenContainerProps extends PropsWithChildren {
   hero?: boolean;
   scroll?: boolean;
+  padded?: boolean;
+  safeAreaTop?: boolean;
 }
 
-export function ScreenContainer({ children, hero = false, scroll = true }: ScreenContainerProps) {
+export function ScreenContainer({
+  children,
+  hero = false,
+  scroll = true,
+  padded = true,
+  safeAreaTop = true,
+}: ScreenContainerProps) {
   const backgroundColor = hero ? appColors.primary : appColors.background;
+  const contentPadding = padded ? styles.paddedContent : styles.unpaddedContent;
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safe, { backgroundColor }]}>
+    <SafeAreaView
+      edges={safeAreaTop ? ['top', 'left', 'right'] : ['left', 'right']}
+      style={[styles.safe, { backgroundColor }]}
+    >
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -22,7 +34,7 @@ export function ScreenContainer({ children, hero = false, scroll = true }: Scree
             style={{ backgroundColor }}
             contentContainerStyle={[
               styles.content,
-              hero ? styles.heroContent : styles.paddedContent,
+              hero ? styles.heroContent : contentPadding,
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -30,7 +42,7 @@ export function ScreenContainer({ children, hero = false, scroll = true }: Scree
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.fixedContent, hero ? styles.heroContent : styles.paddedContent]}>
+          <View style={[styles.fixedContent, hero ? styles.heroContent : contentPadding]}>
             {children}
           </View>
         )}
@@ -50,4 +62,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
     gap: spacing.lg,
   },
+  unpaddedContent: { backgroundColor: appColors.background },
 });
