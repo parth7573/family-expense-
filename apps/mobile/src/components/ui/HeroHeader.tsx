@@ -14,6 +14,7 @@ interface HeroHeaderProps extends PropsWithChildren {
   rightAction?: ReactNode;
   logo?: ReactNode;
   scrollY?: Animated.Value;
+  compact?: boolean;
 }
 
 const FULL_HERO_HEIGHT = 300;
@@ -26,13 +27,14 @@ export function HeroHeader({
   rightAction,
   logo,
   scrollY,
+  compact = false,
   children,
 }: HeroHeaderProps) {
   const insets = useSafeAreaInsets();
   const heroScroll = scrollY ?? new Animated.Value(0);
   const heroHeight = heroScroll.interpolate({
     inputRange: [0, 180],
-    outputRange: [FULL_HERO_HEIGHT, COMPACT_HERO_HEIGHT],
+    outputRange: [compact ? 220 : FULL_HERO_HEIGHT, COMPACT_HERO_HEIGHT],
     extrapolate: 'clamp',
   });
   const contentOpacity = heroScroll.interpolate({

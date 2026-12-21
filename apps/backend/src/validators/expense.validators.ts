@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid identifier.');
 export const expenseIdParamsSchema = z.object({ id: objectIdSchema });
-const amountPaiseSchema = z.number().int().safe().min(1).max(1_000_000_000);
+const MAX_EXPENSE_AMOUNT_PAISE = 10_000_000_000;
+const amountPaiseSchema = z.number().int().safe().min(1).max(MAX_EXPENSE_AMOUNT_PAISE);
 const expenseDateSchema = z.string().datetime({ offset: true });
 const expenseFieldsSchema = {
   title: z.string().trim().max(160).optional(),
@@ -48,7 +49,7 @@ const dateOnlySchema = z
     );
   }, 'Enter a valid calendar date.');
 
-const amountFilterSchema = z.coerce.number().int().safe().min(0).max(1_000_000_000);
+const amountFilterSchema = z.coerce.number().int().safe().min(0).max(MAX_EXPENSE_AMOUNT_PAISE);
 
 export const listExpensesQuerySchema = z
   .object({

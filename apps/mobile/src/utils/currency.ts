@@ -1,4 +1,4 @@
-export const MAX_EXPENSE_AMOUNT_PAISE = 1_000_000_000;
+export const MAX_EXPENSE_AMOUNT_PAISE = 10_000_000_000;
 
 export function formatPaise(amountPaise: number, locale = 'en-IN'): string {
   if (!Number.isSafeInteger(amountPaise)) {

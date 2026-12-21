@@ -1,27 +1,45 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { PAYMENT_METHODS, type PaymentMethod } from '@family-expense-manager/shared';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
-import { Chip, IconButton, Modal, Portal, Snackbar, Text } from 'react-native-paper';
+import {
+  Chip as PaperChip,
+  IconButton,
+  Modal,
+  Portal,
+  Snackbar,
+  Text,
+  TextInput,
+} from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
+  Chip,
   EmptyState,
-  ExpenseRow,
-  HeaderHero,
+  IconCircle,
+  ListRow,
   PrimaryButton,
-  ScreenContainer,
+  ScreenHeader,
   SecondaryButton,
 } from '../components/ui';
 import { useCategories } from '../hooks/useCategories';
 import { useInfiniteExpenses } from '../hooks/useInfiniteExpenses';
 import type { ExpenseStackParamList } from '../navigation/types';
+import type { MainTabParamList } from '../navigation/types';
 import type { Expense, ExpenseFilters } from '../services/api/types';
 import { useAuth } from '../store/AuthContext';
-import { appColors, componentSizes, radii, shadows, spacing, typography } from '../theme/theme';
+import {
+  appColors,
+  componentSizes,
+  iconSizes,
+  radii,
+  shadows,
+  spacing,
+  typography,
+} from '../theme/theme';
 import { formatPaise, parseRupeesToPaise } from '../utils/currency';
 import { getExpenseCategoryLabel } from '../utils/expensePresentation';
 
@@ -229,10 +247,7 @@ export function TransactionsScreen({ navigation, route }: Props) {
   if (filters.dateFrom || filters.dateTo) {
     activeFilterChips.push({
       key: 'dateRange',
-      label: t('expenses.activeDateRange', {
-        from: filters.dateFrom ?? '…',
-        to: filters.dateTo ?? '…',
-      }),
+      label: formatDateRange(filters.dateFrom, filters.dateTo, getLocale(i18n.language)),
       remove: () => removeFilters('dateFrom', 'dateTo'),
     });
   }
@@ -254,9 +269,13 @@ export function TransactionsScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero title={t('app.historyLabel')}>
-        <View style={styles.screenContent}>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title={t('app.historyLabel')}
+        onBack={() => navigation.goBack()}
+        backAccessibilityLabel={t('common.back')}
+      />
+      <View style={styles.screenContent}>
           <View style={styles.searchRow}>
             <View style={styles.searchInput}>
               <AppTextInput
@@ -264,39 +283,48 @@ export function TransactionsScreen({ navigation, route }: Props) {
                 value={search}
                 onChangeText={setSearch}
                 placeholder={t('expenses.search')}
-                left={<TextInputIcon />}
+                left={<TextInput.Icon icon="magnify" />}
                 autoCapitalize="none"
                 returnKeyType="search"
                 style={styles.searchField}
+                contentStyle={styles.searchInputContent}
               />
             </View>
-            {activeFilterChips.length ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.activeFilterChips}
-              >
-                {activeFilterChips.map((filter) => (
-                  <Chip
-                    key={filter.key}
-                    compact
-                    onClose={filter.remove}
-                    style={styles.activeFilterChip}
-                  >
-                    {filter.label}
-                  </Chip>
-                ))}
-              </ScrollView>
-            ) : null}
-            <IconButton
-              icon="tune-variant"
-              size={componentSizes.historySearchHeight / 2}
-              mode="contained-tonal"
-              accessibilityLabel={t('expenses.filters')}
-              onPress={openFilters}
-              style={styles.filterButton}
-            />
+            <View style={styles.filterButtonWrap}>
+              <IconButton
+                icon="tune-variant"
+                size={componentSizes.historySearchHeight / 2}
+                mode="contained-tonal"
+                accessibilityLabel={t('expenses.filters')}
+                onPress={openFilters}
+                style={styles.filterButton}
+              />
+              {activeFilterChips.length > 0 ? (
+                <View style={styles.filterCountBadge}>
+                  <Text style={styles.filterCountText}>{activeFilterChips.length}</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
+          {activeFilterChips.length ? (
+            <ScrollView
+              horizontal
+              style={styles.activeFilterScroll}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.activeFilterChips}
+            >
+              {activeFilterChips.map((filter) => (
+                <Chip
+                  key={filter.key}
+                  label={filter.label}
+                  compact
+                  onRemove={filter.remove}
+                  removeAccessibilityLabel={t('common.remove')}
+                  style={styles.activeFilterChip}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
 
           {loading && expenses.length === 0 ? (
             <ExpenseListSkeleton />
@@ -319,11 +347,26 @@ export function TransactionsScreen({ navigation, route }: Props) {
               onEndReached={() => void loadMore()}
               onEndReachedThreshold={0.45}
               ListEmptyComponent={
-                <EmptyState
-                  title={
-                    hasSearchOrFilters ? t('expenses.noResults') : t('expenses.addFirstExpense')
-                  }
-                />
+                error ? (
+                  <View style={styles.emptyStateActions}>
+                    <EmptyState title={error} />
+                    <SecondaryButton label={t('common.retry')} onPress={refresh} />
+                  </View>
+                ) : hasSearchOrFilters ? (
+                  <EmptyState title={t('expenses.noResults')} />
+                ) : (
+                  <View style={styles.emptyStateActions}>
+                    <EmptyState title={t('expenses.addFirstExpense')} />
+                    <PrimaryButton
+                      label={t('expenses.addTitle')}
+                      onPress={() =>
+                        navigation
+                          .getParent<BottomTabNavigationProp<MainTabParamList>>()
+                          ?.navigate('AddExpense')
+                      }
+                    />
+                  </View>
+                )
               }
               ListFooterComponent={
                 loadingMore ? (
@@ -335,41 +378,45 @@ export function TransactionsScreen({ navigation, route }: Props) {
               renderItem={({ item: group }) => {
                 return (
                   <View style={styles.dayGroup}>
-                    <View style={styles.dayHeader}>
-                      <Text style={styles.dayTitle}>{group.label}</Text>
-                      <Text style={styles.dayTotal}>
-                        {formatPaise(group.totalPaise, getLocale(i18n.language))}
-                      </Text>
-                    </View>
                     <AppCard style={styles.dayCard}>
+                      <View style={styles.dayHeader}>
+                        <Text style={styles.dayTitle} numberOfLines={1}>
+                          {group.label}
+                        </Text>
+                        <Text style={styles.dayTotal} numberOfLines={1}>
+                          {formatPaise(group.totalPaise, getLocale(i18n.language))}
+                        </Text>
+                      </View>
                       {group.expenses.map((expense, index) => {
                         const category = expense.category;
-                        const categoryLabel = getExpenseCategoryLabel(category, t);
-                        const titleIsCategory = [category?.name, categoryLabel].some(
-                          (name) =>
-                            name?.trim().toLocaleLowerCase() ===
-                            expense.title.trim().toLocaleLowerCase(),
-                        );
                         return (
                           <View key={expense.id}>
-                            <ExpenseRow
-                              title={expense.title}
-                              subtitle={
-                                titleIsCategory
-                                  ? t('expenses.paidByShort', { name: expense.paidBy.name })
-                                  : t('expenses.paidByWithCategory', {
-                                      name: expense.paidBy.name,
-                                      category: categoryLabel,
-                                    })
-                              }
-                              amountPaise={expense.amountPaise}
-                              locale={getLocale(i18n.language)}
-                              icon={category?.iconKey}
-                              color={category?.colorKey}
-                              onPress={() =>
-                                navigation.navigate('ExpenseDetail', { expenseId: expense.id })
-                              }
-                            />
+                            <View style={styles.expenseListRow}>
+                              <ListRow
+                                title={expense.title}
+                                subtitle={t('expenses.paidByShort', { name: expense.paidBy.name })}
+                                leading={
+                                  <IconCircle
+                                    icon={category?.iconKey ?? 'dots-horizontal-circle-outline'}
+                                    size={componentSizes.historyCategoryCircle}
+                                    iconSize={iconSizes.small}
+                                    backgroundColor={
+                                      category
+                                        ? appColors[category.colorKey]
+                                        : appColors.surfaceVariant
+                                    }
+                                  />
+                                }
+                                right={
+                                  <Text style={styles.expenseAmount} numberOfLines={1}>
+                                    {formatPaise(expense.amountPaise, getLocale(i18n.language))}
+                                  </Text>
+                                }
+                                onPress={() =>
+                                  navigation.navigate('ExpenseDetail', { expenseId: expense.id })
+                                }
+                              />
+                            </View>
                             {index < group.expenses.length - 1 ? (
                               <View style={styles.rowDivider} />
                             ) : null}
@@ -383,7 +430,6 @@ export function TransactionsScreen({ navigation, route }: Props) {
             />
           )}
           {error && expenses.length > 0 ? <Text style={styles.errorText}>{error}</Text> : null}
-        </View>
 
         <Portal>
           <Modal
@@ -403,18 +449,18 @@ export function TransactionsScreen({ navigation, route }: Props) {
                   {t('expenses.categoryFilter')}
                 </Text>
                 <View style={styles.chipWrap}>
-                  <Chip
+                  <PaperChip
                     selected={!draft.categoryId}
                     onPress={() => setDraft((value) => ({ ...value, categoryId: '' }))}
                     style={styles.filterChip}
                     textStyle={styles.chipText}
                   >
                     {t('expenses.allCategories')}
-                  </Chip>
+                  </PaperChip>
                   {categories
                     .filter((category) => category.isActive)
                     .map((category) => (
-                      <Chip
+                      <PaperChip
                         key={category.id}
                         selected={draft.categoryId === category.id}
                         onPress={() => setDraft((value) => ({ ...value, categoryId: category.id }))}
@@ -422,7 +468,7 @@ export function TransactionsScreen({ navigation, route }: Props) {
                         textStyle={styles.chipText}
                       >
                         {getExpenseCategoryLabel(category, t)}
-                      </Chip>
+                      </PaperChip>
                     ))}
                 </View>
               </View>
@@ -431,16 +477,16 @@ export function TransactionsScreen({ navigation, route }: Props) {
                   {t('expenses.memberFilter')}
                 </Text>
                 <View style={styles.chipWrap}>
-                  <Chip
+                  <PaperChip
                     selected={!draft.memberId}
                     onPress={() => setDraft((value) => ({ ...value, memberId: '' }))}
                     style={styles.filterChip}
                     textStyle={styles.chipText}
                   >
                     {t('expenses.allMembers')}
-                  </Chip>
+                  </PaperChip>
                   {family?.members.map((member) => (
-                    <Chip
+                    <PaperChip
                       key={member.userId}
                       selected={draft.memberId === member.userId}
                       onPress={() => setDraft((value) => ({ ...value, memberId: member.userId }))}
@@ -448,7 +494,7 @@ export function TransactionsScreen({ navigation, route }: Props) {
                       textStyle={styles.chipText}
                     >
                       {member.name}
-                    </Chip>
+                    </PaperChip>
                   ))}
                 </View>
               </View>
@@ -457,16 +503,16 @@ export function TransactionsScreen({ navigation, route }: Props) {
                   {t('expenses.methodFilter')}
                 </Text>
                 <View style={styles.chipWrap}>
-                  <Chip
+                  <PaperChip
                     selected={!draft.paymentMethod}
                     onPress={() => setDraft((value) => ({ ...value, paymentMethod: '' }))}
                     style={styles.filterChip}
                     textStyle={styles.chipText}
                   >
                     {t('expenses.allMethods')}
-                  </Chip>
+                  </PaperChip>
                   {PAYMENT_METHODS.map((method) => (
-                    <Chip
+                    <PaperChip
                       key={method}
                       selected={draft.paymentMethod === method}
                       onPress={() => setDraft((value) => ({ ...value, paymentMethod: method }))}
@@ -474,7 +520,7 @@ export function TransactionsScreen({ navigation, route }: Props) {
                       textStyle={styles.chipText}
                     >
                       {t(`payment.${method}`)}
-                    </Chip>
+                    </PaperChip>
                   ))}
                 </View>
               </View>
@@ -531,18 +577,8 @@ export function TransactionsScreen({ navigation, route }: Props) {
         >
           {errorMessage}
         </Snackbar>
-      </HeaderHero>
-    </ScreenContainer>
-  );
-}
-
-function TextInputIcon() {
-  return (
-    <MaterialCommunityIcons
-      name="magnify"
-      size={componentSizes.searchIcon}
-      color={appColors.secondaryText}
-    />
+      </View>
+    </View>
   );
 }
 
@@ -622,6 +658,18 @@ function getLocale(language: string): string {
   return 'en-IN';
 }
 
+function formatDateRange(from: string | undefined, to: string | undefined, locale: string): string {
+  const formatDate = (value: string | undefined) => {
+    if (!value) return '…';
+    return new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date(`${value}T12:00:00Z`));
+  };
+  return `${formatDate(from)} - ${formatDate(to)}`;
+}
+
 function ExpenseListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <View style={styles.skeletonGroup}>
@@ -667,12 +715,28 @@ function isValidDateOnly(value: string): boolean {
 }
 
 const styles = StyleSheet.create({
-  screenContent: { flex: 1, gap: spacing.md },
+  screen: { flex: 1, backgroundColor: appColors.background },
+  screenContent: {
+    flex: 1,
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+  },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  activeFilterChips: { gap: spacing.sm, paddingBottom: spacing.xs },
-  activeFilterChip: { backgroundColor: appColors.surfaceVariant },
+  activeFilterScroll: { height: componentSizes.historySearchHeight - spacing.sm },
+  activeFilterChips: {
+    height: componentSizes.historySearchHeight - spacing.sm,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  activeFilterChip: {
+    height: componentSizes.historySearchHeight - spacing.md,
+    minHeight: componentSizes.historySearchHeight - spacing.md,
+    backgroundColor: appColors.surfaceVariant,
+  },
   searchInput: { flex: 1 },
   searchField: { height: componentSizes.historySearchHeight },
+  searchInputContent: { textAlign: 'left' },
   filterButton: {
     width: componentSizes.historySearchHeight,
     height: componentSizes.historySearchHeight,
@@ -684,15 +748,33 @@ const styles = StyleSheet.create({
   emptyListContent: { flexGrow: 1, justifyContent: 'center' },
   dayGroup: { gap: spacing.sm },
   dayHeader: {
-    minHeight: componentSizes.touchTarget,
+    minHeight: componentSizes.buttonHeight,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  dayTitle: { flex: 1, color: appColors.text, fontSize: typography.title, fontWeight: '700' },
-  dayTotal: { color: appColors.secondaryText, fontSize: typography.caption },
+  dayTitle: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.subtitle, fontWeight: '700' },
+  dayTotal: { flexShrink: 1, color: appColors.secondaryText, fontSize: typography.caption },
   dayCard: { gap: 0, padding: 0, overflow: 'hidden' },
+  expenseListRow: { paddingHorizontal: spacing.lg },
+  expenseAmount: { color: appColors.text, fontSize: typography.historyAmount, fontWeight: '800' },
+  filterButtonWrap: { position: 'relative' },
+  filterCountBadge: {
+    position: 'absolute',
+    top: spacing.xs,
+    right: spacing.xs,
+    minWidth: spacing.lg,
+    height: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: appColors.danger,
+  },
+  filterCountText: { color: appColors.surface, fontSize: typography.caption, fontWeight: '700' },
+  emptyStateActions: { gap: spacing.lg },
   expenseRow: {
     height: componentSizes.historyRowHeight,
     flexDirection: 'row',

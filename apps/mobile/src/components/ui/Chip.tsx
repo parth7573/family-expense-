@@ -1,26 +1,90 @@
-import { Pressable, StyleSheet, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from 'react-native-paper';
-import { appColors, componentSizes, radii, spacing, typography } from '../../theme/theme';
+import {
+  appColors,
+  componentSizes,
+  iconSizes,
+  radii,
+  spacing,
+  typography,
+} from '../../theme/theme';
 
 interface ChipProps {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  onRemove?: () => void;
+  removeAccessibilityLabel?: string;
+  compact?: boolean;
   style?: ViewStyle;
 }
 
-export function Chip({ label, selected = false, onPress, style }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  onPress,
+  onRemove,
+  removeAccessibilityLabel,
+  compact = false,
+  style,
+}: ChipProps) {
+  const content = (
+    <>
+      <Text
+        style={[styles.label, compact && styles.compactLabel, selected ? styles.selectedLabel : null]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
+        {label}
+      </Text>
+      {onRemove ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={removeAccessibilityLabel}
+          onPress={onRemove}
+          hitSlop={spacing.sm}
+          style={styles.removeAction}
+        >
+          <MaterialCommunityIcons
+            name="close"
+            size={iconSizes.small - spacing.xs}
+            color={selected ? appColors.surface : appColors.secondaryText}
+          />
+        </Pressable>
+      ) : null}
+    </>
+  );
+
+  if (onRemove) {
+    return (
+      <View
+        style={[
+          styles.chip,
+          compact ? styles.compact : null,
+          selected ? styles.selected : styles.unselected,
+          style,
+        ]}
+      >
+        {content}
+      </View>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected }}
       onPress={onPress}
       disabled={!onPress}
-      style={[styles.chip, selected ? styles.selected : styles.unselected, style]}
+      style={[
+        styles.chip,
+        compact ? styles.compact : null,
+        selected ? styles.selected : styles.unselected,
+        style,
+      ]}
     >
-      <Text style={[styles.label, selected ? styles.selectedLabel : null]} numberOfLines={1}>
-        {label}
-      </Text>
+      {content}
     </Pressable>
   );
 }
@@ -34,9 +98,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  compact: {
+    height: componentSizes.historySearchHeight - spacing.md,
+    minHeight: componentSizes.historySearchHeight - spacing.md,
+    minWidth: 0,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   selected: { backgroundColor: appColors.primary, borderColor: appColors.primary },
   unselected: { backgroundColor: appColors.surface, borderColor: appColors.border },
-  label: { color: appColors.text, fontSize: typography.caption, fontWeight: '600' },
+  label: {
+    flexShrink: 1,
+    color: appColors.text,
+    fontSize: typography.caption,
+    fontWeight: '600',
+  },
+  compactLabel: { flexGrow: 0 },
   selectedLabel: { color: appColors.surface },
+  removeAction: { alignItems: 'center', justifyContent: 'center' },
 });

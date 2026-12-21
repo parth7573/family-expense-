@@ -19,6 +19,8 @@
     "placeholderDescription": "આ સ્ક્રીન આગામી તબક્કા માટે તૈયાર છે."
   },
   "common": {
+    "remove": "ફિલ્ટર દૂર કરો",
+    "done": "પૂર્ણ",
     "continue": "આગળ વધો",
     "cancel": "રદ કરો",
     "save": "સાચવો",
@@ -43,6 +45,7 @@
     "amountNotEntered": "—",
     "dateFormatHint": "YYYY-MM-DD",
     "chooseCategory": "શ્રેણી પસંદ કરો",
+    "categorySearch": "શ્રેણીઓ શોધો",
     "moreCategories": "વધુ",
     "newCategory": "નવી શ્રેણી",
     "categoryName": "શ્રેણીનું નામ",
@@ -177,8 +180,11 @@
     "summary": "સારાંશ",
     "transactions": "વ્યવહારો",
     "averagePerDay": "દૈનિક સરેરાશ",
+    "averagePerDayShort": "દૈનિક સરેરાશ",
     "topCategory": "સૌથી વધુ ખર્ચની શ્રેણી",
+    "topCategoryShort": "ટોચની શ્રેણી",
     "highestExpense": "સૌથી મોટો ખર્ચ",
+    "highestExpenseShort": "સૌથી મોટો",
     "none": "કંઈ નહીં",
     "categoryBreakdown": "શ્રેણી પ્રમાણે ખર્ચ",
     "noCategories": "હજી કોઈ શ્રેણીનો ખર્ચ નથી.",

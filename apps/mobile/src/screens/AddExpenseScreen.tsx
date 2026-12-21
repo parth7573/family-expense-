@@ -10,9 +10,12 @@ import {
 } from '@family-expense-manager/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import {
   Animated,
   Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -20,14 +23,15 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Chip, Modal, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
+import { Button, Chip, Modal, Portal, Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
-  HeaderHero,
+  IconCircle,
+  ListRow,
   PrimaryButton,
   ReceiptPicker,
-  ScreenContainer,
+  ScreenHeader,
   SecondaryButton,
   TextButton,
 } from '../components/ui';
@@ -36,15 +40,18 @@ import {
   createExpense,
   deleteExpenseReceipt,
   getExpense,
+  getExpenses,
   updateExpense,
   uploadExpenseReceipt,
 } from '../services/api/expenses';
 import type { CreateCategoryInput, ExpenseCategory } from '../services/api/types';
+import type { MainTabParamList } from '../navigation/types';
 import { useCategories } from '../hooks/useCategories';
 import { useAuth } from '../store/AuthContext';
 import {
   appColors,
   componentSizes,
+  iconSizes,
   layout,
   radii,
   shadows,
@@ -63,7 +70,8 @@ interface AddExpenseFormProps {
 }
 
 export function AddExpenseScreen() {
-  return <AddExpenseForm />;
+  const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
+  return <AddExpenseForm onBack={() => navigation.navigate('Home')} />;
 }
 
 export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormProps) {
@@ -89,8 +97,10 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [receiptRemoved, setReceiptRemoved] = useState(false);
   const [hasPersistedReceipt, setHasPersistedReceipt] = useState(false);
   const [createdExpenseId, setCreatedExpenseId] = useState('');
+  const [recentCategoryIds, setRecentCategoryIds] = useState<string[]>([]);
+  const [categorySearch, setCategorySearch] = useState('');
   const [receiptUploadProgress, setReceiptUploadProgress] = useState<number | null>(null);
-  const [moreDetailsVisible, setMoreDetailsVisible] = useState(false);
+  const [amountActive, setAmountActive] = useState(true);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [paidByPickerVisible, setPaidByPickerVisible] = useState(false);
   const [categoryDialogVisible, setCategoryDialogVisible] = useState(false);
@@ -105,6 +115,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [snackbar, setSnackbar] = useState('');
   const [successVisible, setSuccessVisible] = useState(false);
   const successScale = useRef(new Animated.Value(0.7)).current;
+  const keypadProgress = useRef(new Animated.Value(0)).current;
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const originalCategoryId = useRef('');
 
@@ -122,7 +133,42 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const selectedCategory = availableCategories.find(
     (category) => category.id === selectedCategoryId,
   );
-  const visibleCategories = availableCategories.slice(0, 7);
+  const frequentCategories = useMemo(() => {
+    const recent = recentCategoryIds
+      .map((categoryId) => availableCategories.find((category) => category.id === categoryId))
+      .filter((category): category is ExpenseCategory => Boolean(category));
+    const defaults = availableCategories.filter(
+      (category) => !recent.some((recentCategory) => recentCategory.id === category.id),
+    );
+    return [...recent, ...defaults].slice(0, 5);
+  }, [availableCategories, recentCategoryIds]);
+  const filteredCategories = useMemo(() => {
+    const query = categorySearch.trim().toLocaleLowerCase();
+    if (!query) return availableCategories;
+    return availableCategories.filter((category) =>
+      getExpenseCategoryLabel(category, t).toLocaleLowerCase().includes(query),
+    );
+  }, [availableCategories, categorySearch, t]);
+  const handleAmountKey = (key: string) => {
+    if (key === 'backspace') {
+      setAmountInput((current) => current.slice(0, -1));
+      return;
+    }
+    setAmountInput((current) => {
+      if (key === '.') {
+        if (!current || current.includes('.') || current.length === 0) return current;
+        return `${current}.`;
+      }
+      const [rupees = '', paise = ''] = current.split('.');
+      if (current.includes('.')) {
+        if (paise.length >= 2) return current;
+        return `${rupees}.${paise}${key}`;
+      }
+      const nextRupees = rupees === '0' ? key : `${rupees}${key}`;
+      if (nextRupees.length > 9) return current;
+      return nextRupees;
+    });
+  };
 
   useEffect(
     () => () => {
@@ -132,9 +178,34 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   );
 
   useEffect(() => {
+    if (amountActive) {
+      keypadProgress.setValue(0);
+      Animated.timing(keypadProgress, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [amountActive, keypadProgress]);
+
+  useEffect(() => {
+    let active = true;
+    void getExpenses({ page: 1, limit: 20 })
+      .then(({ expenses }) => {
+        if (!active) return;
+        setRecentCategoryIds([...new Set(expenses.map((expense) => expense.categoryId))]);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(friendlyError(loadError, translateRef.current));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!expenseId) return;
     let active = true;
-    setMoreDetailsVisible(true);
     setLoadingExpense(true);
     void getExpense(expenseId)
       .then((expense) => {
@@ -271,7 +342,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
       setReceiptUrl(null);
       setReceiptRemoved(false);
       setHasPersistedReceipt(false);
-      setMoreDetailsVisible(false);
+      setAmountActive(false);
       showSuccess(t(expenseId ? 'expenses.expenseUpdated' : 'expenses.expenseAdded'));
       onSaved?.();
     } catch (saveError) {
@@ -288,11 +359,16 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   };
 
   return (
-    <ScreenContainer hero scroll={false}>
-      <HeaderHero
+    <View style={styles.screen}>
+      <ScreenHeader
         title={t(isEditing ? 'expenses.editTitle' : 'expenses.addTitle')}
-        onBack={onBack}
-        backLabel={t('common.back')}
+        onBack={onBack ?? (() => {})}
+        close
+        backAccessibilityLabel={t('common.back')}
+      />
+      <KeyboardAvoidingView
+        style={styles.formArea}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           style={styles.formScroll}
@@ -306,151 +382,124 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
             </View>
           ) : (
             <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setAmountActive(true);
+                }}
+              >
               <AppCard style={styles.amountCard}>
                 <Text variant="labelLarge" style={styles.fieldLabel}>
                   {t('expenses.amount')}
                 </Text>
                 <View style={styles.amountField}>
                   <Text style={styles.rupeeSymbol}>₹</Text>
-                  <TextInput
-                    accessibilityLabel={t('expenses.amount')}
-                    value={formatRupeeInput(amountInput)}
-                    onChangeText={(value) => setAmountInput(formatRupeeInput(value))}
-                    placeholder="0"
-                    placeholderTextColor={appColors.secondaryText}
-                    keyboardType="decimal-pad"
-                    underlineColor="transparent"
-                    activeUnderlineColor="transparent"
-                    selectionColor={appColors.primary}
-                    style={styles.amountInput}
-                    contentStyle={styles.amountInputContent}
-                    autoFocus={false}
-                  />
+                  <Text
+                    accessibilityRole="text"
+                    style={[styles.amountDisplay, !amountInput && styles.amountPlaceholder]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {amountInput ? formatRupeeInput(amountInput) : '0'}
+                  </Text>
                 </View>
                 {!amountInput ? (
                   <Text style={styles.amountHelper}>{t('expenses.amountHint')}</Text>
                 ) : null}
               </AppCard>
-
-              <View style={styles.section}>
-                <Text variant="titleLarge" style={styles.sectionTitle}>
-                  {t('expenses.chooseCategory')}
-                </Text>
-                {categoriesLoading ? (
-                  <Text variant="bodyMedium" style={styles.secondaryText}>
-                    {t('common.loading')}
-                  </Text>
-                ) : (
-                  <View style={styles.categoryGrid}>
-                    {visibleCategories.map((category) => (
-                      <CategoryTile
+              </Pressable>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.frequentCategories}
+                  >
+                    {frequentCategories.map((category) => (
+                      <Chip
                         key={category.id}
-                        category={category}
-                        label={getExpenseCategoryLabel(category, t)}
                         selected={selectedCategoryId === category.id}
-                        onPress={() => setSelectedCategoryId(category.id)}
-                      />
-                    ))}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t('expenses.moreCategories')}
-                      onPress={() => setMoreCategoriesVisible(true)}
-                      style={styles.categoryTile}
-                    >
-                      <View style={[styles.categoryCircle, styles.moreCategoryCircle]}>
-                        <MaterialCommunityIcons
-                          name="dots-horizontal"
-                          size={componentSizes.categoryGlyph}
-                          color={appColors.primary}
-                        />
-                      </View>
-                      <Text
-                        style={styles.categoryLabel}
-                        numberOfLines={2}
-                        ellipsizeMode="tail"
-                        android_hyphenationFrequency="none"
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setAmountActive(false);
+                          setSelectedCategoryId(category.id);
+                        }}
+                        style={styles.frequentCategoryChip}
+                        textStyle={styles.chipText}
                       >
-                        {t('expenses.moreCategories')}
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
-                {categoriesError ? <Text style={styles.errorText}>{categoriesError}</Text> : null}
-                {categoriesError ? (
-                  <SecondaryButton label={t('common.retry')} onPress={() => void refresh()} />
-                ) : null}
-              </View>
+                        {getExpenseCategoryLabel(category, t)}
+                      </Chip>
+                    ))}
+                  </ScrollView>
 
-              <View style={styles.section}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setMoreDetailsVisible((visible) => !visible)}
-                  style={styles.moreDetailsToggle}
-                >
-                  <Text variant="titleMedium" style={styles.sectionTitle}>
-                    {t(moreDetailsVisible ? 'expenses.lessDetails' : 'expenses.moreDetails')}
-                  </Text>
-                  <MaterialCommunityIcons
-                    name={moreDetailsVisible ? 'chevron-up' : 'chevron-down'}
-                    size={24}
-                    color={appColors.primary}
-                  />
-                </Pressable>
-                {moreDetailsVisible ? (
-                  <AppCard>
+                  <AppCard style={styles.fieldsCard}>
+                    <ListRow
+                      title={t('expenses.categoryFilter')}
+                      subtitle={
+                        selectedCategory
+                          ? getExpenseCategoryLabel(selectedCategory, t)
+                          : t('expenses.chooseCategory')
+                      }
+                      leading={
+                        <IconCircle
+                          icon={selectedCategory?.iconKey ?? 'tag-outline'}
+                          backgroundColor={
+                            selectedCategory
+                              ? appColors[selectedCategory.colorKey]
+                              : appColors.surfaceVariant
+                          }
+                        />
+                      }
+                      right={<MaterialCommunityIcons name="chevron-right" size={iconSizes.medium} color={appColors.secondaryText} />}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setAmountActive(false);
+                        setMoreCategoriesVisible(true);
+                      }}
+                    />
+                    <View style={styles.fieldDivider} />
                     <AppTextInput
                       label={t('expenses.title')}
                       value={title}
                       onChangeText={setTitle}
+                      onFocus={() => setAmountActive(false)}
                       maxLength={160}
+                      style={styles.fieldInput}
                     />
-                    <View style={styles.detailFieldsRow}>
-                      <View style={styles.detailSection}>
-                        <Text variant="labelLarge" style={styles.fieldLabel}>
-                          {t('expenses.paidBy')}
-                        </Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => setPaidByPickerVisible(true)}
-                          style={styles.selectRow}
-                        >
-                          <Text style={styles.selectText}>
-                            {selectedMember?.name ??
-                              currentUser?.name ??
-                              user?.name ??
-                              t('family.member')}
-                          </Text>
-                          <MaterialCommunityIcons
-                            name="chevron-down"
-                            size={24}
-                            color={appColors.secondaryText}
-                          />
-                        </Pressable>
-                      </View>
-                      <View style={styles.detailSection}>
-                        <Text variant="labelLarge" style={styles.fieldLabel}>
-                          {t('expenses.date')}
-                        </Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => setDatePickerVisible(true)}
-                          style={styles.selectRow}
-                        >
-                          <Text style={styles.selectText}>
-                            {formatExpenseDate(expenseDate.toISOString(), i18n.language)}
-                          </Text>
-                          <MaterialCommunityIcons
-                            name="calendar-month-outline"
-                            size={22}
-                            color={appColors.primary}
-                          />
-                        </Pressable>
-                      </View>
-                    </View>
-                    <View style={styles.detailSection}>
-                      <Text variant="labelLarge" style={styles.fieldLabel}>
-                        {t('expenses.paymentMethod')}
+                    <View style={styles.fieldDivider} />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setAmountActive(false);
+                        setPaidByPickerVisible(true);
+                      }}
+                      style={styles.fieldRow}
+                    >
+                      <Text style={styles.fieldLabel}>{t('expenses.paidBy')}</Text>
+                      <Text style={styles.fieldValue} numberOfLines={1}>
+                        {selectedMember?.name ?? currentUser?.name ?? user?.name ?? t('family.member')}
                       </Text>
+                      <MaterialCommunityIcons name="chevron-down" size={iconSizes.medium} color={appColors.secondaryText} />
+                    </Pressable>
+                    <View style={styles.fieldDivider} />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setAmountActive(false);
+                        setDatePickerVisible(true);
+                      }}
+                      style={styles.fieldRow}
+                    >
+                      <Text style={styles.fieldLabel}>{t('expenses.date')}</Text>
+                      <Text style={styles.fieldValue} numberOfLines={1}>
+                        {formatExpenseDate(expenseDate.toISOString(), i18n.language)}
+                      </Text>
+                      <MaterialCommunityIcons name="calendar-month-outline" size={iconSizes.medium} color={appColors.primary} />
+                    </Pressable>
+                    <View style={styles.fieldDivider} />
+                    <View style={styles.paymentField}>
+                      <Text style={styles.fieldLabel}>{t('expenses.paymentMethod')}</Text>
                       <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
@@ -460,7 +509,11 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                           <Chip
                             key={method}
                             selected={paymentMethod === method}
-                            onPress={() => setPaymentMethod(method)}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              setAmountActive(false);
+                              setPaymentMethod(method);
+                            }}
                             style={[
                               styles.paymentChip,
                               paymentMethod === method && styles.selectedPaymentChip,
@@ -473,20 +526,25 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                         ))}
                       </ScrollView>
                     </View>
+                    <View style={styles.fieldDivider} />
                     <AppTextInput
                       label={t('expenses.notes')}
                       value={notes}
                       onChangeText={setNotes}
+                      onFocus={() => setAmountActive(false)}
                       multiline
                       numberOfLines={2}
                       style={styles.notesInput}
                       maxLength={1000}
                     />
+                    <View style={styles.fieldDivider} />
                     <ReceiptPicker
                       uri={receiptFile?.uri ?? receiptUrl}
                       progress={receiptUploadProgress}
                       disabled={saving}
                       onPick={(picked) => {
+                        Keyboard.dismiss();
+                        setAmountActive(false);
                         setReceiptFile(picked);
                         setReceiptUrl(picked.uri);
                         setReceiptRemoved(false);
@@ -499,21 +557,77 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                       onError={setError}
                     />
                   </AppCard>
-                ) : null}
-              </View>
+                  {categoriesError ? <Text style={styles.errorText}>{categoriesError}</Text> : null}
+                  {categoriesError ? (
+                    <SecondaryButton label={t('common.retry')} onPress={() => void refresh()} />
+                  ) : null}
 
               {successVisible ? (
                 <Animated.View
                   style={[styles.successMark, { transform: [{ scale: successScale }] }]}
                 >
-                  <MaterialCommunityIcons name="check-circle" size={28} color={appColors.success} />
+                  <MaterialCommunityIcons
+                    name="check-circle"
+                    size={iconSizes.large}
+                    color={appColors.success}
+                  />
                 </Animated.View>
               ) : null}
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
             </>
           )}
         </ScrollView>
-        {!loadingExpense ? (
+        {!loadingExpense && amountActive ? (
+          <Animated.View
+            style={[
+              styles.keypadAnimation,
+              {
+                opacity: keypadProgress,
+                transform: [
+                  {
+                    translateY: keypadProgress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [spacing.xl, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+          <AppCard style={styles.keypadFooter}>
+            {[
+              ['1', '2', '3'],
+              ['4', '5', '6'],
+              ['7', '8', '9'],
+              ['.', '0', 'backspace'],
+            ].map((row) => (
+              <View key={row.join('-')} style={styles.keypadRow}>
+                {row.map((key) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityLabel={key === 'backspace' ? t('common.back') : key}
+                    onPress={() => handleAmountKey(key)}
+                    style={styles.keypadKey}
+                  >
+                    {key === 'backspace' ? (
+                      <MaterialCommunityIcons
+                        name="backspace-outline"
+                        size={iconSizes.medium}
+                        color={appColors.text}
+                      />
+                    ) : (
+                      <Text style={styles.keypadKeyText}>{key}</Text>
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            ))}
+            <PrimaryButton label={t('common.done')} onPress={() => setAmountActive(false)} />
+          </AppCard>
+          </Animated.View>
+        ) : null}
+        {!loadingExpense && !amountActive ? (
           <View style={styles.saveFooter}>
             <View style={styles.selectionSummary}>
               <Text style={styles.summaryCategory} numberOfLines={1}>
@@ -536,6 +650,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
             />
           </View>
         ) : null}
+      </KeyboardAvoidingView>
 
         <Portal>
           <Modal
@@ -552,44 +667,45 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                 contentContainerStyle={styles.categoryModalContent}
                 keyboardShouldPersistTaps="handled"
               >
-                <View style={styles.categoryGrid}>
-                  {availableCategories.map((category) => (
-                    <CategoryTile
-                      key={category.id}
-                      category={category}
-                      label={getExpenseCategoryLabel(category, t)}
-                      selected={selectedCategoryId === category.id}
-                      onPress={() => {
-                        setSelectedCategoryId(category.id);
-                        setMoreCategoriesVisible(false);
-                      }}
-                    />
-                  ))}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setMoreCategoriesVisible(false);
-                      setCategoryDialogVisible(true);
-                    }}
-                    style={styles.categoryTile}
-                  >
-                    <View style={[styles.categoryCircle, styles.newCategoryCircle]}>
-                      <MaterialCommunityIcons
-                        name="plus"
-                        size={componentSizes.categoryGlyph}
-                        color={appColors.primary}
+                <AppTextInput
+                  value={categorySearch}
+                  onChangeText={setCategorySearch}
+                  placeholder={t('expenses.categorySearch')}
+                  accessibilityLabel={t('expenses.categorySearch')}
+                  left={<MaterialCommunityIcons name="magnify" size={iconSizes.medium} color={appColors.secondaryText} />}
+                  onFocus={() => setAmountActive(false)}
+                />
+                {filteredCategories.map((category) => (
+                  <ListRow
+                    key={category.id}
+                    title={getExpenseCategoryLabel(category, t)}
+                    leading={
+                      <IconCircle
+                        icon={category.iconKey}
+                        backgroundColor={appColors[category.colorKey]}
                       />
-                    </View>
-                    <Text
-                      style={styles.categoryLabel}
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                      android_hyphenationFrequency="none"
-                    >
-                      {t('expenses.newCategory')}
-                    </Text>
-                  </Pressable>
-                </View>
+                    }
+                    right={
+                      selectedCategoryId === category.id ? (
+                        <MaterialCommunityIcons name="check-circle" size={iconSizes.medium} color={appColors.primary} />
+                      ) : undefined
+                    }
+                    onPress={() => {
+                      setSelectedCategoryId(category.id);
+                      setCategorySearch('');
+                      setMoreCategoriesVisible(false);
+                    }}
+                  />
+                ))}
+                <ListRow
+                  title={`+ ${t('expenses.newCategory')}`}
+                  icon="plus-circle-outline"
+                  onPress={() => {
+                    setCategorySearch('');
+                    setMoreCategoriesVisible(false);
+                    setCategoryDialogVisible(true);
+                  }}
+                />
               </ScrollView>
             </View>
           </Modal>
@@ -623,7 +739,11 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                       newCategoryIcon === iconKey && styles.selectedIconOption,
                     ]}
                   >
-                    <MaterialCommunityIcons name={iconKey} size={24} color={appColors.primary} />
+                    <MaterialCommunityIcons
+                      name={iconKey}
+                      size={iconSizes.medium}
+                      color={appColors.primary}
+                    />
                   </Pressable>
                 ))}
               </View>
@@ -724,61 +844,20 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         >
           {snackbar}
         </Snackbar>
-      </HeaderHero>
-    </ScreenContainer>
-  );
-}
-
-interface CategoryTileProps {
-  category: ExpenseCategory;
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}
-
-function CategoryTile({ category, label, selected, onPress }: CategoryTileProps) {
-  const iconName = category.iconKey as keyof typeof MaterialCommunityIcons.glyphMap;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={styles.categoryTile}
-    >
-      <View
-        style={[
-          styles.categoryCircle,
-          { backgroundColor: appColors[category.colorKey] },
-          selected && styles.selectedCategoryCircle,
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={iconName}
-          size={componentSizes.categoryGlyph}
-          color={appColors.primary}
-        />
-        {selected ? (
-          <View style={styles.selectedCheck}>
-            <MaterialCommunityIcons name="check" size={spacing.md} color={appColors.surface} />
-          </View>
-        ) : null}
-      </View>
-      <Text
-        style={styles.categoryLabel}
-        numberOfLines={2}
-        ellipsizeMode="tail"
-        android_hyphenationFrequency="none"
-      >
-        {label}
-      </Text>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: appColors.background },
+  formArea: { flex: 1 },
   formScroll: { flex: 1 },
-  formContent: { gap: spacing.lg, paddingBottom: spacing.xxl },
+  formContent: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
+  },
   amountCard: { alignItems: 'center', paddingVertical: spacing.lg },
   fieldLabel: { color: appColors.text, fontSize: typography.label, fontWeight: '600' },
   amountField: {
@@ -799,86 +878,67 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   amountInputContent: { color: appColors.text, paddingHorizontal: spacing.xs },
+  amountDisplay: {
+    flex: 1,
+    color: appColors.text,
+    fontSize: typography.amount,
+    lineHeight: typography.amount + spacing.sm,
+    fontWeight: '800',
+  },
+  amountPlaceholder: { color: appColors.secondaryText },
+  keypadFooter: {
+    gap: spacing.sm,
+    marginHorizontal: spacing.screen,
+    marginBottom: spacing.xs,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: appColors.border,
+  },
+  keypadAnimation: { zIndex: 1 },
+  keypadRow: { flexDirection: 'row', gap: spacing.sm },
+  keypadKey: {
+    flex: 1,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.small,
+    backgroundColor: appColors.surfaceVariant,
+  },
+  keypadKeyText: { color: appColors.text, fontSize: typography.title, fontWeight: '700' },
   amountHelper: { color: appColors.secondaryText, fontSize: typography.caption },
-  section: { gap: spacing.md },
   sectionTitle: {
     color: appColors.text,
     fontSize: typography.section,
     lineHeight: typography.section + spacing.sm,
     fontWeight: '700',
   },
-  categoryGrid: {
+  frequentCategories: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     columnGap: spacing.sm,
-    rowGap: spacing.md,
-  },
-  categoryTile: {
-    width: '23%',
-    minHeight: componentSizes.categoryTileHeight,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  categoryCircle: {
-    width: componentSizes.categoryCircle,
-    height: componentSizes.categoryCircle,
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  selectedCategoryCircle: { borderColor: appColors.primary },
-  selectedCheck: {
-    position: 'absolute',
-    top: -spacing.xs,
-    right: -spacing.xs,
-    width: componentSizes.categoryCheck,
-    height: componentSizes.categoryCheck,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: appColors.primary,
-  },
-  newCategoryCircle: {
-    backgroundColor: appColors.surface,
-    borderStyle: 'dashed',
-    borderColor: appColors.outline,
-  },
-  moreCategoryCircle: { backgroundColor: appColors.surfaceVariant },
-  categoryLabel: {
-    maxWidth: '100%',
-    minHeight: componentSizes.categoryLabelHeight,
-    color: appColors.text,
-    textAlign: 'center',
-    fontSize: typography.categoryLabel,
-    lineHeight: typography.categoryLabel + spacing.xs,
-  },
-  moreDetailsToggle: {
-    minHeight: componentSizes.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  detailFieldsRow: { flexDirection: 'row', gap: spacing.sm },
-  detailSection: { flex: 1, minWidth: 0, gap: spacing.sm },
-  selectRow: {
+  frequentCategoryChip: { backgroundColor: appColors.surface },
+  fieldsCard: { paddingVertical: spacing.sm },
+  fieldRow: {
     minHeight: componentSizes.buttonHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderColor: appColors.outline,
-    borderRadius: radii.field,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: appColors.surface,
+    gap: spacing.md,
   },
-  selectText: { flex: 1, color: appColors.text, fontSize: typography.body },
+  fieldValue: {
+    flex: 1,
+    minWidth: 0,
+    color: appColors.text,
+    fontSize: typography.body,
+    textAlign: 'right',
+  },
+  fieldInput: { height: componentSizes.buttonHeight - spacing.xs },
+  fieldDivider: { height: componentSizes.divider, backgroundColor: appColors.border },
+  paymentField: {
+    minHeight: componentSizes.buttonHeight,
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
   paymentChipRow: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.sm },
   paymentChip: {
     height: componentSizes.touchTarget,
@@ -893,23 +953,25 @@ const styles = StyleSheet.create({
     minHeight: componentSizes.buttonHeight + spacing.md,
     textAlignVertical: 'top',
   },
-  receiptPlaceholder: {
-    minHeight: componentSizes.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.small,
-    backgroundColor: appColors.background,
-  },
-  secondaryText: { flex: 1, color: appColors.secondaryText, fontSize: typography.body },
   selectionSummary: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+    alignItems: 'flex-start',
+  },
+  saveFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: appColors.border,
+    backgroundColor: appColors.surface,
+    ...shadows.footer,
   },
-  summaryCategory: { flex: 1, color: appColors.secondaryText, fontSize: typography.caption },
+  summaryCategory: { color: appColors.secondaryText, fontSize: typography.caption },
   summaryAmount: {
     color: appColors.text,
     fontSize: typography.body,
@@ -917,18 +979,7 @@ const styles = StyleSheet.create({
   },
   successMark: { alignSelf: 'center' },
   errorText: { color: appColors.danger, fontSize: typography.body },
-  saveFooter: {
-    gap: spacing.sm,
-    marginHorizontal: -spacing.xl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: appColors.surfaceVariant,
-    backgroundColor: appColors.surface,
-    ...shadows.footer,
-  },
-  saveButton: { marginTop: 0 },
+  saveButton: { width: 144, marginTop: 0 },
   snackbar: { bottom: componentSizes.buttonHeight + spacing.xxl + spacing.lg },
   loadingBlock: { flex: 1, minHeight: componentSizes.buttonHeight * 3, justifyContent: 'center' },
   sheet: {

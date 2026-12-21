@@ -21,7 +21,7 @@ const expenseSchema = new Schema(
       type: Number,
       required: true,
       min: 1,
-      max: 1_000_000_000,
+      max: 10_000_000_000,
       validate: {
         validator: (amount: number) => Number.isSafeInteger(amount),
         message: 'Amount must be an integer in paise.',

@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { createExpenseSchema } from '../validators/expense.validators';
 
 jest.mock('../config/firebase', () => ({
   firebaseAdminAuth: { verifyIdToken: jest.fn() },
@@ -170,6 +171,20 @@ beforeEach(() => {
 });
 
 describe('Phase 3 category and expense endpoints', () => {
+  it('accepts expense amounts up to ten crore rupees in paise', () => {
+    const validExpense = {
+      amountPaise: 10_000_000_000,
+      categoryId: categoryA._id,
+      paymentMethod: 'cash',
+      expenseDate: '2026-02-01T12:00:00.000Z',
+    };
+
+    expect(createExpenseSchema.safeParse(validExpense).success).toBe(true);
+    expect(
+      createExpenseSchema.safeParse({ ...validExpense, amountPaise: 10_000_000_001 }).success,
+    ).toBe(false);
+  });
+
   it('calculates calendar day and month boundaries in India Standard Time', () => {
     expect(getIstDayRange('2026-02-01')).toEqual({
       start: new Date('2026-01-31T18:30:00.000Z'),
@@ -259,7 +274,7 @@ describe('Phase 3 category and expense endpoints', () => {
   });
 
   it('rejects fractional and negative paise amounts', async () => {
-    const invalidAmounts = [125.5, -1, 1_000_000_001];
+    const invalidAmounts = [125.5, -1, 10_000_000_001];
     for (const amountPaise of invalidAmounts) {
       const response = await authRequest('post', '/api/v1/expenses').send({
         amountPaise,

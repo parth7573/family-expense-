@@ -19,6 +19,8 @@
     "placeholderDescription": "यह स्क्रीन अगले चरण के लिए तैयार है।"
   },
   "common": {
+    "remove": "फ़िल्टर हटाएं",
+    "done": "हो गया",
     "continue": "आगे बढ़ें",
     "cancel": "रद्द करें",
     "save": "सहेजें",
@@ -43,6 +45,7 @@
     "amountNotEntered": "—",
     "dateFormatHint": "YYYY-MM-DD",
     "chooseCategory": "श्रेणी चुनें",
+    "categorySearch": "श्रेणियां खोजें",
     "moreCategories": "और",
     "newCategory": "नई श्रेणी",
     "categoryName": "श्रेणी का नाम",
@@ -177,8 +180,11 @@
     "summary": "सारांश",
     "transactions": "लेन-देन",
     "averagePerDay": "प्रतिदिन औसत",
+    "averagePerDayShort": "दैनिक औसत",
     "topCategory": "सबसे अधिक खर्च की श्रेणी",
+    "topCategoryShort": "शीर्ष श्रेणी",
     "highestExpense": "सबसे बड़ा खर्च",
+    "highestExpenseShort": "सबसे बड़ा",
     "none": "कोई नहीं",
     "categoryBreakdown": "श्रेणी के अनुसार खर्च",
     "noCategories": "अभी किसी श्रेणी में खर्च नहीं है।",

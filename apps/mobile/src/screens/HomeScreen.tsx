@@ -2,9 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
 import type { MainTabParamList } from '../navigation/types';
@@ -13,12 +12,14 @@ import {
   AppCard,
   Avatar,
   Chip,
+  CollapsibleHero,
   EmptyState,
   HeroHeader,
   IconCircle,
   ListRow,
   PrimaryButton,
   ProgressBar,
+  QuickStatsCard,
   QuickActionsCard,
   SectionHeader,
   SkeletonPlaceholder,
@@ -53,8 +54,6 @@ const memberTints: PastelTint[] = ['mint', 'lavender', 'peach', 'sky', 'butter',
 export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<Props['navigation']>();
-  const insets = useSafeAreaInsets();
-  const scrollY = useRef(new Animated.Value(0)).current;
   const { user, family } = useAuth();
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -137,60 +136,19 @@ export function HomeScreen() {
 
   const reportInsight = monthly?.insights[0];
   const addedToday = new Set(extras?.addedTodayUserIds ?? []);
-  const miniHeaderOpacity = scrollY.interpolate({
-    inputRange: [70, 150],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-  const miniHeaderTranslateY = scrollY.interpolate({
-    inputRange: [70, 150],
-    outputRange: [-8, 0],
-    extrapolate: 'clamp',
-  });
   const miniAmount =
     summary ? formatPaise(summary.monthTotalPaise, locale) : '—';
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safe}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.miniHeader,
-          {
-            top: insets.top + spacing.xs,
-            opacity: miniHeaderOpacity,
-            transform: [{ translateY: miniHeaderTranslateY }],
-          },
-        ]}
-      >
-        <Text style={styles.miniTitle} numberOfLines={1}>
-          {t('dashboard.greeting', { name: user?.name ?? '' })}
-        </Text>
-        <Text style={styles.miniAmount} numberOfLines={1}>
-          {miniAmount}
-        </Text>
-      </Animated.View>
-      <Animated.ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false },
-        )}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading && Boolean(summary)}
-            onRefresh={refreshAll}
-            tintColor={appColors.primary}
-          />
-        }
-      >
-      <HeroHeader
-        title={t('dashboard.greeting', { name: user?.name ?? '' })}
-        subtitle={family?.family.name}
-        scrollY={scrollY}
+    <CollapsibleHero
+      miniTitle={t('dashboard.greeting', { name: user?.name ?? '' })}
+      miniAmount={miniAmount}
+      refreshing={loading && Boolean(summary)}
+      onRefresh={refreshAll}
+      hero={
+        <HeroHeader
+          title={t('dashboard.greeting', { name: user?.name ?? '' })}
+          subtitle={family?.family.name}
         rightAction={
           <Pressable
             accessibilityRole="button"
@@ -265,12 +223,12 @@ export function HomeScreen() {
             />
           ) : null}
         </View>
-      </HeroHeader>
-      <View style={styles.body}>
+        </HeroHeader>
+      }
+    >
         <QuickActionsCard
           actions={actions}
           title={t('dashboard.quickActions')}
-          style={styles.quickActionsOverlap}
         />
 
         {error || budgetError ? (
@@ -428,32 +386,19 @@ export function HomeScreen() {
             <SkeletonPlaceholder lines={2} />
           </AppCard>
         ) : summary ? (
-          <AppCard style={styles.statsCard}>
-            <View style={styles.statsColumn}>
-              <Text style={styles.statsLabel} numberOfLines={1}>
-                {t('dashboard.today')}
-              </Text>
-              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatPaise(summary.todayTotalPaise, locale)}
-              </Text>
-            </View>
-            <View style={styles.statsColumn}>
-              <Text style={styles.statsLabel} numberOfLines={1}>
-                {t('dashboard.entries')}
-              </Text>
-              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
-                {summary.monthTransactionCount.toLocaleString(locale)}
-              </Text>
-            </View>
-            <View style={styles.statsColumn}>
-              <Text style={styles.statsLabel} numberOfLines={1}>
-                {t('dashboard.allTimeTotal')}
-              </Text>
-              <Text style={styles.statsValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatPaise(summary.totalAllTimePaise, locale)}
-              </Text>
-            </View>
-          </AppCard>
+          <QuickStatsCard
+            items={[
+              { label: t('dashboard.today'), value: formatPaise(summary.todayTotalPaise, locale) },
+              {
+                label: t('dashboard.entries'),
+                value: summary.monthTransactionCount.toLocaleString(locale),
+              },
+              {
+                label: t('dashboard.allTimeTotal'),
+                value: formatPaise(summary.totalAllTimePaise, locale),
+              },
+            ]}
+          />
         ) : (
           <AppCard>
             <EmptyState title={t('dashboard.noExpensesMonth')} />
@@ -555,9 +500,7 @@ export function HomeScreen() {
             <EmptyState title={t('dashboard.noExpensesMonth')} />
           </AppCard>
         )}
-      </View>
-      </Animated.ScrollView>
-    </SafeAreaView>
+    </CollapsibleHero>
   );
 }
 
@@ -826,33 +769,6 @@ const styles = StyleSheet.create({
   },
   insightRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   insightText: { flex: 1, color: appColors.text, fontSize: typography.body, lineHeight: typography.body + spacing.sm },
-  statsCard: {
-    flexDirection: 'row',
-    paddingHorizontal: 0,
-  },
-  statsColumn: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRightWidth: componentSizes.divider,
-    borderRightColor: appColors.border,
-  },
-  statsLabel: {
-    width: '100%',
-    color: appColors.secondaryText,
-    fontSize: typography.caption,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  statsValue: {
-    maxWidth: '100%',
-    color: appColors.text,
-    fontSize: typography.subtitle,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
   categoryRow: { minHeight: componentSizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowCopy: { flex: 1, minWidth: 0, gap: spacing.sm },
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

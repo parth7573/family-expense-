@@ -8,17 +8,16 @@ import { Modal, Portal, Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   EmptyState,
-  HeaderHero,
   ListRow,
   PrimaryButton,
-  ScreenContainer,
+  ScreenHeader,
   TextButton,
 } from '../components/ui';
 import { deleteExpense, getExpense } from '../services/api/expenses';
 import type { Expense } from '../services/api/types';
 import type { ExpenseStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
-import { appColors, componentSizes, radii, spacing, typography } from '../theme/theme';
+import { appColors, componentSizes, iconSizes, radii, spacing, typography } from '../theme/theme';
 import { formatPaise } from '../utils/currency';
 import {
   formatExpenseDate,
@@ -91,13 +90,13 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const category = expense?.category;
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <View style={styles.screen}>
+      <ScreenHeader
         title={t('expenses.detailTitle')}
-        subtitle={expense?.title}
         onBack={navigation.goBack}
-        backLabel={t('common.back')}
-      >
+        backAccessibilityLabel={t('common.back')}
+      />
+      <ScrollView contentContainerStyle={styles.detailContent}>
         {loading ? (
           <AppCard>
             <View style={styles.skeletonBlock} />
@@ -121,7 +120,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                     (category?.iconKey ??
                       'dots-horizontal-circle-outline') as keyof typeof MaterialCommunityIcons.glyphMap
                   }
-                  size={28}
+                  size={iconSizes.large}
                   color={appColors.primary}
                 />
               </View>
@@ -129,15 +128,18 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
               <Text style={styles.categoryName}>
                 {getExpenseCategoryLabel(category ?? null, t)}
               </Text>
+              <Text style={styles.categoryName}>
+                {formatExpenseDate(expense.expenseDate, i18n.language)}
+              </Text>
             </AppCard>
-            <AppCard>
+            <AppCard title={t('expenses.detailTitle')}>
               <ListRow
                 title={t('expenses.paidBy')}
                 subtitle={expense.paidBy.name}
                 leading={
                   <MaterialCommunityIcons
                     name="account-outline"
-                    size={24}
+                    size={iconSizes.medium}
                     color={appColors.primary}
                   />
                 }
@@ -148,7 +150,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                 leading={
                   <MaterialCommunityIcons
                     name="account-plus-outline"
-                    size={24}
+                    size={iconSizes.medium}
                     color={appColors.primary}
                   />
                 }
@@ -159,7 +161,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                 leading={
                   <MaterialCommunityIcons
                     name="calendar-month-outline"
-                    size={24}
+                    size={iconSizes.medium}
                     color={appColors.primary}
                   />
                 }
@@ -170,7 +172,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                 leading={
                   <MaterialCommunityIcons
                     name="credit-card-outline"
-                    size={24}
+                    size={iconSizes.medium}
                     color={appColors.primary}
                   />
                 }
@@ -182,7 +184,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   leading={
                     <MaterialCommunityIcons
                       name="text-box-outline"
-                      size={24}
+                      size={iconSizes.medium}
                       color={appColors.primary}
                     />
                   }
@@ -195,7 +197,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                   leading={
                     <MaterialCommunityIcons
                       name="note-text-outline"
-                      size={24}
+                      size={iconSizes.medium}
                       color={appColors.primary}
                     />
                   }
@@ -280,12 +282,14 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
             ) : null}
           </Modal>
         </Portal>
-      </HeaderHero>
-    </ScreenContainer>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: appColors.background },
+  detailContent: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xxl },
   amountCard: { alignItems: 'center', paddingVertical: spacing.xl },
   categoryIcon: {
     width: componentSizes.categoryIcon,

@@ -19,6 +19,8 @@
     "placeholderDescription": "This screen is ready for a future phase."
   },
   "common": {
+    "remove": "Remove filter",
+    "done": "Done",
     "continue": "Continue",
     "cancel": "Cancel",
     "save": "Save",
@@ -43,6 +45,7 @@
     "amountNotEntered": "—",
     "dateFormatHint": "YYYY-MM-DD",
     "chooseCategory": "Choose a category",
+    "categorySearch": "Search categories",
     "moreCategories": "More",
     "newCategory": "New category",
     "categoryName": "Category name",
@@ -177,8 +180,11 @@
     "summary": "Summary",
     "transactions": "Transactions",
     "averagePerDay": "Average per day",
+    "averagePerDayShort": "Avg / day",
     "topCategory": "Top category",
+    "topCategoryShort": "Top category",
     "highestExpense": "Highest expense",
+    "highestExpenseShort": "Highest",
     "none": "None",
     "categoryBreakdown": "Category breakdown",
     "noCategories": "No category spending yet.",
