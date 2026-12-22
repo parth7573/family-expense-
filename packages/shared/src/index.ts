@@ -116,3 +116,6 @@ export interface ApiErrorResponse {
 }
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
+export { getReportWeekDateRange } from './reportDateRanges';
+export type { ReportWeekDateRange } from './reportDateRanges';

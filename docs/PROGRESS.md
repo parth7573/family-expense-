@@ -7,6 +7,7 @@
 - UI foundation: theme, reusable UI kit, Profile and auth screens polished
 - Phase 3: Expense categories, family-scoped expense APIs, Add Expense, transactions, detail/edit/delete
 - Phase 4: Family-scoped dashboard summaries and monthly trend, Home dashboard, History filters and grouped totals
+- Budget category limits and inclusive IST report ranges with zero-filled chart periods
 
 ## Decisions
 
@@ -27,10 +28,10 @@
 
 ## Next
 
-- Reports/PDF, budgets, and family documents remain pending.
+- Remaining work: final UI polish and device validation.
 
 - Phase 4: Dashboard summary and trend APIs (IST, aggregation), Home dashboard (hero, stats, category/member, charts, recent), History filter sheet and chips
-- Pending: Phase 5 Documents, Phase 6 Budget + Monthly PDF report, then UI redesign pass
+- Completed: Documents, budgets, and monthly report export. Pending: final UI redesign and device validation.
 
 ## Known bugs (fix before Phase 7)
 - Resolved: Profile tab now returns to `ProfileHome`; the Documents shortcut still opens `FamilyDocuments` through the Profile stack.
@@ -40,7 +41,7 @@
 
 ## Pending (user feedback, do in UI redesign pass)
 - Home: remove duplicate charts (monthly + daily). Charts live only in Reports. Home gets: Budget card, Insight card, Expiring documents card, Recent transactions
-- Profile, documents, auth, and family-onboarding UI pass: updated navigation reset, image viewer, PDF handling, screen headers, cards, and localized onboarding/profile links. Latest revision uses the compact gradient hero on Profile, Auth, Family, and Documents screens; Home, Reports, and Welcome retain their existing hero designs.
+- Profile, documents, auth, and family-onboarding UI pass: updated navigation reset, image viewer, PDF handling, screen headers, cards, and localized onboarding/profile links. Header variants now share the same gradient and wave background; compact headers cover Profile/Auth/Family/Documents/Budget and slim headers cover Add/Edit Expense, History, and Expense Detail. Home and Reports retain their scrolling behavior.
 - UI: Amount shows 0 placeholder, save bar solid background, headers need structure (title/subtitle/action), consistent spacing/type scale, section grouping, icon-text padding
 - Quick stats labels truncated, "Paid by" repeated, Documents search icon/selected chip/floating add button, Profile family card spacing
 - Hindi/Gujarati overflow check everywhere

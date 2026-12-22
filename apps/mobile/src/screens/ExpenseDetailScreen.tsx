@@ -11,9 +11,10 @@ import {
   AppCard,
   EmptyState,
   ImageViewer,
+  HeroBody,
   ListRow,
   PrimaryButton,
-  ScreenHeader,
+  SlimHero,
   TextButton,
 } from '../components/ui';
 import { deleteExpense, getExpense } from '../services/api/expenses';
@@ -116,19 +117,20 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader
+      <SlimHero
         title={t('expenses.detailTitle')}
         onBack={navigation.goBack}
         backAccessibilityLabel={t('common.back')}
       />
-      <ScrollView contentContainerStyle={styles.detailContent}>
-        {loading ? (
-          <AppCard>
-            <View style={styles.skeletonBlock} />
-            <View style={styles.skeletonBlock} />
-          </AppCard>
-        ) : expense ? (
-          <>
+      <HeroBody overlap={spacing.lg}>
+        <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
+          {loading ? (
+            <AppCard>
+              <View style={styles.skeletonBlock} />
+              <View style={styles.skeletonBlock} />
+            </AppCard>
+          ) : expense ? (
+            <>
             <AppCard style={styles.amountCard}>
               <View
                 style={[
@@ -269,39 +271,41 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
                 />
               </View>
             ) : null}
-          </>
-        ) : (
-          <EmptyState title={error || t('expenses.noResults')} />
-        )}
-        {error && expense ? <Text style={styles.error}>{error}</Text> : null}
-        {!expense && !loading && error ? (
-          <PrimaryButton label={t('common.retry')} onPress={() => void loadExpense()} />
-        ) : null}
-        <Snackbar visible={Boolean(error && expense)} onDismiss={() => setError('')}>
-          {error}
-        </Snackbar>
-        {expense?.receipt ? (
-          <ImageViewer
-            visible={receiptVisible}
-            uri={expense.receipt.url}
-            closeLabel={t('common.close')}
-            shareLabel={t('documents.share')}
-            onClose={() => setReceiptVisible(false)}
-            onShare={() => void shareReceipt()}
-            onImageError={() => {
-              if (receiptUrlRefreshAttempted) return;
-              setReceiptUrlRefreshAttempted(true);
-              void loadExpense();
-            }}
-          />
-        ) : null}
-      </ScrollView>
+            </>
+          ) : (
+            <EmptyState title={error || t('expenses.noResults')} />
+          )}
+          {error && expense ? <Text style={styles.error}>{error}</Text> : null}
+          {!expense && !loading && error ? (
+            <PrimaryButton label={t('common.retry')} onPress={() => void loadExpense()} />
+          ) : null}
+          <Snackbar visible={Boolean(error && expense)} onDismiss={() => setError('')}>
+            {error}
+          </Snackbar>
+          {expense?.receipt ? (
+            <ImageViewer
+              visible={receiptVisible}
+              uri={expense.receipt.url}
+              closeLabel={t('common.close')}
+              shareLabel={t('documents.share')}
+              onClose={() => setReceiptVisible(false)}
+              onShare={() => void shareReceipt()}
+              onImageError={() => {
+                if (receiptUrlRefreshAttempted) return;
+                setReceiptUrlRefreshAttempted(true);
+                void loadExpense();
+              }}
+            />
+          ) : null}
+        </ScrollView>
+      </HeroBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
+  detailScroll: { flex: 1 },
   detailContent: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xxl },
   amountCard: { alignItems: 'center', paddingVertical: spacing.xl },
   categoryIcon: {

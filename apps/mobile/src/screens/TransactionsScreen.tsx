@@ -22,7 +22,8 @@ import {
   IconCircle,
   ListRow,
   PrimaryButton,
-  ScreenHeader,
+  HeroBody,
+  SlimHero,
   SecondaryButton,
 } from '../components/ui';
 import { useCategories } from '../hooks/useCategories';
@@ -270,12 +271,13 @@ export function TransactionsScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader
+      <SlimHero
         title={t('app.historyLabel')}
         onBack={() => navigation.goBack()}
         backAccessibilityLabel={t('common.back')}
       />
-      <View style={styles.screenContent}>
+      <HeroBody overlap={spacing.lg}>
+        <View style={styles.screenContent}>
           <View style={styles.searchRow}>
             <View style={styles.searchInput}>
               <AppTextInput
@@ -577,7 +579,8 @@ export function TransactionsScreen({ navigation, route }: Props) {
         >
           {errorMessage}
         </Snackbar>
-      </View>
+        </View>
+      </HeroBody>
     </View>
   );
 }

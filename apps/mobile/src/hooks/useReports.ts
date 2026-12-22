@@ -8,11 +8,19 @@ import { friendlyError } from '../utils/friendlyError';
 
 export type ReportMode = 'monthly' | 'yearly';
 
-export function useReports(month: number, year: number, mode: ReportMode) {
+export function useReports(
+  month: number,
+  year: number,
+  mode: ReportMode,
+  includePreviousMonthDailyTotals = false,
+) {
   const { t } = useTranslation();
   const translateRef = useRef(t);
   translateRef.current = t;
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
+  const [previousMonthDailyTotals, setPreviousMonthDailyTotals] = useState<
+    MonthlyReport['dailyTotals']
+  >([]);
   const [yearly, setYearly] = useState<YearlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -32,13 +40,26 @@ export function useReports(month: number, year: number, mode: ReportMode) {
     let active = true;
     setLoading(true);
     setError('');
-    const load = mode === 'monthly'
-      ? getMonthlyReport(month, year).then((result) => {
-          if (active) setMonthly(result);
-        })
-      : getYearlyReport(year).then((result) => {
-          if (active) setYearly(result);
-        });
+    const previousMonth = month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
+    const load =
+      mode === 'monthly'
+        ? Promise.all([
+            getMonthlyReport(month, year),
+            includePreviousMonthDailyTotals
+              ? getMonthlyReport(previousMonth.month, previousMonth.year)
+              : Promise.resolve(null),
+          ]).then(([result, previous]) => {
+            if (active) {
+              setMonthly(result);
+              setPreviousMonthDailyTotals(previous?.dailyTotals ?? []);
+            }
+          })
+        : getYearlyReport(year).then((result) => {
+            if (active) {
+              setYearly(result);
+              setPreviousMonthDailyTotals([]);
+            }
+          });
     void load
       .catch((loadError: unknown) => {
         if (active) setError(friendlyError(loadError, translateRef.current));
@@ -49,7 +70,7 @@ export function useReports(month: number, year: number, mode: ReportMode) {
     return () => {
       active = false;
     };
-  }, [mode, month, requestVersion, year]);
+  }, [includePreviousMonthDailyTotals, mode, month, requestVersion, year]);
 
-  return { monthly, yearly, loading, error, refresh };
+  return { monthly, previousMonthDailyTotals, yearly, loading, error, refresh };
 }

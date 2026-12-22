@@ -132,6 +132,7 @@ export const shadows = {
 export const componentSizes = {
   buttonHeight: 56,
   compactHeroHeight: 150,
+  slimHeroHeight: 96,
   buttonRadius: 28,
   touchTarget: 48,
   categoryCircle: 56,

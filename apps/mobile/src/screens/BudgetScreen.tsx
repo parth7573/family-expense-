@@ -1,14 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar, Text } from 'react-native-paper';
+import { ProgressBar, Text, TextInput as PaperTextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppCard,
   AppTextInput,
+  CompactHero,
   EmptyState,
-  HeaderHero,
+  HeroBody,
+  IconCircle,
   PrimaryButton,
   ScreenContainer,
   SectionTitle,
@@ -36,6 +39,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'Budget'>;
 
 export function BudgetScreen({ navigation, route }: Props) {
   const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { family } = useAuth();
   const current = getCurrentIstMonth();
   const month = route.params?.month ?? current.month;
@@ -59,13 +63,24 @@ export function BudgetScreen({ navigation, route }: Props) {
     setTotalInput(formatRupeeInput(paiseToRupees(data.budget.totalBudgetPaise)));
     setCategoryInputs(
       Object.fromEntries(
-        data.budget.categoryLimits.map((limit) => [
-          limit.categoryId,
-          formatRupeeInput(paiseToRupees(limit.limitPaise)),
-        ]),
+        data.budget.categoryLimits
+          .filter((limit) => limit.limitPaise > 0)
+          .map((limit) => [
+            limit.categoryId,
+            formatRupeeInput(paiseToRupees(limit.limitPaise)),
+          ]),
       ),
     );
   }, [data?.budget?.id, data?.budget?.updatedAt]);
+
+  const limitsSetCount = useMemo(() => {
+    if (!isAdmin) {
+      return data?.categoryUsage.filter((category) => category.limitPaise > 0).length ?? 0;
+    }
+    return Object.values(categoryInputs).filter(
+      (value) => (parseBudgetAmount(value) ?? 0) > 0,
+    ).length;
+  }, [categoryInputs, data?.categoryUsage, isAdmin]);
 
   const save = async () => {
     const totalBudgetPaise = parseBudgetAmount(totalInput);
@@ -81,6 +96,7 @@ export function BudgetScreen({ navigation, route }: Props) {
         setActionError(t('errors.budgetAmountInvalid'));
         return;
       }
+      if (limitPaise === 0) continue;
       categoryLimits.push({ categoryId, limitPaise });
     }
 
@@ -121,14 +137,16 @@ export function BudgetScreen({ navigation, route }: Props) {
     data?.suggestedFrom?.year === previousMonth.year;
 
   return (
-    <ScreenContainer hero>
-      <HeaderHero
+    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
+      <CompactHero
         title={t('budget.title')}
         subtitle={formatMonth(month, year, locale)}
         onBack={navigation.goBack}
-        backLabel={t('common.back')}
-      >
+        backAccessibilityLabel={t('common.back')}
+      />
+      <HeroBody>
         <ScrollView
+          style={styles.scroll}
           contentContainerStyle={styles.content}
           refreshControl={
             <RefreshControl refreshing={loading && Boolean(data)} onRefresh={refresh} />
@@ -206,57 +224,99 @@ export function BudgetScreen({ navigation, route }: Props) {
                   editable={!saving}
                 />
                 <SectionTitle title={t('budget.categoryLimits')} titleStyle={styles.subsectionTitle} />
+                <Text style={styles.limitsSummary}>
+                  {t('budget.limitsSet', { count: limitsSetCount })}
+                </Text>
                 {categoriesLoading ? (
                   <SkeletonPlaceholder lines={3} />
                 ) : activeCategories.length ? (
-                  activeCategories.map((category) => (
-                    <View key={category.id} style={styles.categoryInputRow}>
-                      <View style={styles.categoryNameRow}>
-                        <View
-                          style={[
-                            styles.categoryIcon,
-                            { backgroundColor: appColors[category.colorKey] },
-                          ]}
-                        >
-                          <MaterialCommunityIcons
-                            name={category.iconKey}
-                            size={iconSizes.small}
-                            color={appColors.primary}
-                          />
-                        </View>
+                  activeCategories.map((category) => {
+                    const categoryName = getCategoryLabel(
+                      category.name,
+                      category.translationKey,
+                      t,
+                    );
+                    const limitValue = categoryInputs[category.id] ?? '';
+                    const limitPaise = parseBudgetAmount(limitValue) ?? 0;
+                    const hasLimit = limitPaise > 0;
+
+                    return (
+                      <View
+                        key={category.id}
+                        style={[
+                          styles.categoryInputRow,
+                          hasLimit && styles.categoryInputRowSet,
+                        ]}
+                      >
+                        <IconCircle
+                          icon={category.iconKey}
+                          size={componentSizes.touchTarget}
+                          iconSize={iconSizes.small}
+                          backgroundColor={appColors[category.colorKey]}
+                        />
                         <Text style={styles.categoryName} numberOfLines={2}>
-                          {getCategoryLabel(category.name, category.translationKey, t)}
+                          {categoryName}
                         </Text>
+                        <AppTextInput
+                          accessibilityLabel={t('budget.categoryLimitFor', {
+                            category: categoryName,
+                          })}
+                          value={limitValue}
+                          onChangeText={(value) =>
+                            setCategoryInputs((previous) => ({
+                              ...previous,
+                              [category.id]: formatRupeeInput(value),
+                            }))
+                          }
+                          onEndEditing={() =>
+                            setCategoryInputs((previous) => {
+                              const value = previous[category.id] ?? '';
+                              if (parseBudgetAmount(value) !== 0) return previous;
+                              return { ...previous, [category.id]: '' };
+                            })
+                          }
+                          keyboardType="decimal-pad"
+                          placeholder={t('budget.noLimit')}
+                          placeholderTextColor={appColors.secondaryText}
+                          left={<PaperTextInput.Affix text="₹" />}
+                          contentStyle={styles.limitInputContent}
+                          editable={!saving}
+                          style={styles.limitInput}
+                          outlineStyle={[
+                            styles.limitInputOutline,
+                            hasLimit && styles.limitInputOutlineSet,
+                          ]}
+                        />
+                        {hasLimit ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('budget.clearCategoryLimit', {
+                              category: categoryName,
+                            })}
+                            onPress={() =>
+                              setCategoryInputs((previous) => ({
+                                ...previous,
+                                [category.id]: '',
+                              }))
+                            }
+                            disabled={saving}
+                            style={styles.clearLimitButton}
+                          >
+                            <MaterialCommunityIcons
+                              name="close"
+                              size={iconSizes.small}
+                              color={appColors.secondaryText}
+                            />
+                          </Pressable>
+                        ) : (
+                          <View style={styles.clearLimitButton} />
+                        )}
                       </View>
-                      <AppTextInput
-                        accessibilityLabel={t('budget.categoryLimitFor', {
-                          category: getCategoryLabel(category.name, category.translationKey, t),
-                        })}
-                        value={categoryInputs[category.id] ?? ''}
-                        onChangeText={(value) =>
-                          setCategoryInputs((previous) => ({
-                            ...previous,
-                            [category.id]: formatRupeeInput(value),
-                          }))
-                        }
-                        keyboardType="decimal-pad"
-                        placeholder={t('budget.optional')}
-                        editable={!saving}
-                        style={styles.limitInput}
-                      />
-                    </View>
-                  ))
+                    );
+                  })
                 ) : (
                   <Text style={styles.mutedText}>{t('budget.noCategories')}</Text>
                 )}
-                {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
-                {statusMessage ? <Text style={styles.successText}>{statusMessage}</Text> : null}
-                <PrimaryButton
-                  label={t('budget.save')}
-                  onPress={() => void save()}
-                  loading={saving}
-                  disabled={saving || categoriesLoading}
-                />
                 {hasPreviousMonthBudget ? (
                   <PrimaryButton
                     label={t('budget.copyPrevious')}
@@ -271,30 +331,63 @@ export function BudgetScreen({ navigation, route }: Props) {
             <AppCard>
               <SectionTitle title={t('budget.categoryLimits')} />
               {data.categoryUsage.length ? (
-                data.categoryUsage.map((category) => (
-                  <View key={category.categoryId} style={styles.categoryUsage}>
-                    <View style={styles.categoryUsageTop}>
-                      <Text style={styles.categoryName} numberOfLines={2}>
-                        {getCategoryLabel(category.name, category.translationKey, t)}
-                      </Text>
+                <>
+                  <Text style={styles.limitsSummary}>
+                    {t('budget.limitsSet', { count: limitsSetCount })}
+                  </Text>
+                  {data.categoryUsage.map((category) => (
+                    <View key={category.categoryId} style={styles.categoryUsage}>
+                      <View style={styles.categoryUsageTop}>
+                        <IconCircle
+                          icon={category.icon}
+                          size={componentSizes.touchTarget}
+                          iconSize={iconSizes.small}
+                          backgroundColor={appColors[category.color]}
+                        />
+                        <Text style={styles.categoryName} numberOfLines={2}>
+                          {getCategoryLabel(category.name, category.translationKey, t)}
+                        </Text>
+                        <Text style={styles.limitReadOnly} numberOfLines={1}>
+                          {category.limitPaise > 0
+                            ? formatPaise(category.limitPaise, locale)
+                            : t('budget.noLimit')}
+                        </Text>
+                      </View>
                       <Text style={styles.categoryUsageAmount}>
-                        {formatPaise(category.spentPaise, locale)} / {formatPaise(category.limitPaise, locale)}
+                        {t('budget.spent')}: {formatPaise(category.spentPaise, locale)}
                       </Text>
+                      <ProgressBar
+                        progress={Math.min(category.percentUsed / 100, 1)}
+                        color={getStatusColor(category.status)}
+                        style={styles.progress}
+                      />
                     </View>
-                    <ProgressBar
-                      progress={Math.min(category.percentUsed / 100, 1)}
-                      color={getStatusColor(category.status)}
-                      style={styles.progress}
-                    />
-                  </View>
-                ))
+                  ))}
+                </>
               ) : (
                 <Text style={styles.mutedText}>{t('budget.noCategoryLimits')}</Text>
               )}
             </AppCard>
           ) : null}
         </ScrollView>
-      </HeaderHero>
+        {isAdmin ? (
+          <View
+            style={[
+              styles.saveBar,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+          >
+            {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
+            {statusMessage ? <Text style={styles.successText}>{statusMessage}</Text> : null}
+            <PrimaryButton
+              label={t('budget.save')}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={saving || categoriesLoading}
+            />
+          </View>
+        ) : null}
+      </HeroBody>
     </ScreenContainer>
   );
 }
@@ -353,7 +446,13 @@ function getLocale(language: string): string {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingBottom: spacing.xxl },
+  scroll: { flex: 1 },
+  content: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: componentSizes.buttonHeight + spacing.xxl,
+  },
   summaryCard: { gap: spacing.md },
   summaryHeading: { flexDirection: 'row', gap: spacing.lg },
   summaryCopy: { flex: 1, gap: spacing.xs },
@@ -378,21 +477,45 @@ const styles = StyleSheet.create({
     minHeight: componentSizes.touchTarget + spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginHorizontal: -spacing.md,
+    borderRadius: radii.field,
   },
-  categoryNameRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  categoryIcon: {
+  categoryInputRowSet: { backgroundColor: appColors.accentTint },
+  categoryName: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body },
+  limitInput: {
+    width: 120,
+    height: componentSizes.historySearchHeight,
+    flexShrink: 0,
+    paddingHorizontal: spacing.xs,
+    fontSize: typography.caption,
+    textAlign: 'right',
+  },
+  limitInputContent: { textAlign: 'right', paddingHorizontal: spacing.xs },
+  limitInputOutline: { borderRadius: radii.field, borderColor: appColors.outline },
+  limitInputOutlineSet: { borderColor: appColors.primary },
+  clearLimitButton: {
     width: componentSizes.touchTarget,
     height: componentSizes.touchTarget,
-    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  categoryName: { flex: 1, color: appColors.text, fontSize: typography.body },
-  limitInput: { width: '42%' },
+  limitsSummary: { color: appColors.secondaryText, fontSize: typography.caption },
   categoryUsage: { gap: spacing.sm, paddingVertical: spacing.sm },
   categoryUsageTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   categoryUsageAmount: { color: appColors.secondaryText, fontSize: typography.caption },
+  limitReadOnly: { width: 120, color: appColors.text, fontSize: typography.body, textAlign: 'right' },
+  saveBar: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: appColors.outline,
+    backgroundColor: appColors.surface,
+  },
   mutedText: { color: appColors.secondaryText, fontSize: typography.body },
   errorCard: { gap: spacing.md },
   errorText: { color: appColors.danger, fontSize: typography.body },

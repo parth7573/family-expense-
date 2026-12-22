@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BarChart, type barDataItem } from 'react-native-gifted-charts';
+import { getReportWeekDateRange } from '@family-expense-manager/shared';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { TFunction } from 'i18next';
 import * as Sharing from 'expo-sharing';
@@ -65,7 +66,9 @@ export function ReportsScreen({ navigation }: Props) {
   const { t, i18n } = useTranslation();
   const translateRef = useRef(t);
   translateRef.current = t;
-  const currentMonth = useMemo(getCurrentIstMonth, []);
+  const reportToday = useMemo(() => new Date(), []);
+  const today = useMemo(() => getCurrentIstDate(reportToday), [reportToday]);
+  const currentMonth = useMemo(() => ({ month: today.month, year: today.year }), [today]);
   const [selectedPeriod, setSelectedPeriod] = useState(currentMonth);
   const [mode, setMode] = useState<ReportMode>('monthly');
   const [range, setRange] = useState<ChartRange>('1M');
@@ -77,10 +80,19 @@ export function ReportsScreen({ navigation }: Props) {
   const [chartTooltip, setChartTooltip] = useState('');
   const [actionError, setActionError] = useState('');
   const [exporting, setExporting] = useState(false);
-  const { monthly, yearly, loading, error, refresh } = useReports(
+  const weekDateRange = useMemo(
+    () => getReportWeekDateRange(selectedPeriod.year, selectedPeriod.month, reportToday),
+    [reportToday, selectedPeriod.month, selectedPeriod.year],
+  );
+  const includePreviousMonthDailyTotals =
+    range === '1W' &&
+    weekDateRange.startDate.slice(0, 7) !==
+      `${selectedPeriod.year}-${String(selectedPeriod.month).padStart(2, '0')}`;
+  const { monthly, previousMonthDailyTotals, yearly, loading, error, refresh } = useReports(
     selectedPeriod.month,
     selectedPeriod.year,
     mode,
+    includePreviousMonthDailyTotals,
   );
   const locale = getLocale(i18n.language);
   const periodLabel =
@@ -180,8 +192,17 @@ export function ReportsScreen({ navigation }: Props) {
         label: formatShortMonth(point.month, locale, point.year),
       }));
     }
-    const dailyTotals = monthly?.dailyTotals ?? [];
-    const visibleDays = range === '1W' ? dailyTotals.slice(-7) : dailyTotals;
+    const dailyTotals = [
+      ...(includePreviousMonthDailyTotals ? previousMonthDailyTotals : []),
+      ...(monthly?.dailyTotals ?? []),
+    ];
+    const visibleDays =
+      range === '1W'
+        ? dailyTotals.filter(
+            (point) =>
+              point.date >= weekDateRange.startDate && point.date <= weekDateRange.endDate,
+          )
+        : dailyTotals;
     return visibleDays.map((point) => ({
       id: point.date,
       amountPaise: point.totalPaise,
@@ -192,8 +213,12 @@ export function ReportsScreen({ navigation }: Props) {
     mode,
     monthly?.dailyTotals,
     monthlyTrend,
+    includePreviousMonthDailyTotals,
+    previousMonthDailyTotals,
     range,
     selectedPeriod.year,
+    weekDateRange.endDate,
+    weekDateRange.startDate,
     yearly?.months,
     yearly?.year,
   ]);
@@ -459,7 +484,7 @@ function MonthlyReportSections({
         ) : null}
         {chartIsLoading ? (
           <SkeletonPlaceholder lines={3} />
-        ) : report.totalPaise > 0 && chartPoints.length ? (
+        ) : chartPoints.some((point) => point.amountPaise > 0) ? (
           <ChartView
             data={chartData}
             pointCount={chartPoints.length}
@@ -467,7 +492,7 @@ function MonthlyReportSections({
             locale={locale}
           />
         ) : (
-          <EmptyState title={translate('reports.emptyTitle')} />
+          <EmptyState title={translate('reports.noExpensesInPeriod')} />
         )}
       </AppCard>
 
@@ -640,7 +665,7 @@ function YearlyReportSections({
         ) : null}
         {chartIsLoading ? (
           <SkeletonPlaceholder lines={3} />
-        ) : chartPoints.length ? (
+        ) : chartPoints.some((point) => point.amountPaise > 0) ? (
           <ChartView
             data={chartData}
             pointCount={chartPoints.length}
@@ -648,7 +673,7 @@ function YearlyReportSections({
             locale={locale}
           />
         ) : (
-          <EmptyState title={translate('reports.yearEmptyTitle')} />
+          <EmptyState title={translate('reports.noExpensesInPeriod')} />
         )}
       </AppCard>
 
@@ -912,13 +937,15 @@ function getStatusColor(status: BudgetStatus): string {
   return appColors.success;
 }
 
-function getCurrentIstMonth(): { month: number; year: number } {
+function getCurrentIstDate(date: Date): { day: number; month: number; year: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Kolkata',
+    day: 'numeric',
     month: 'numeric',
     year: 'numeric',
-  }).formatToParts(new Date());
+  }).formatToParts(date);
   return {
+    day: Number(parts.find((part) => part.type === 'day')?.value),
     month: Number(parts.find((part) => part.type === 'month')?.value),
     year: Number(parts.find((part) => part.type === 'year')?.value),
   };

@@ -1,8 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -14,6 +12,7 @@ import {
   typography,
 } from '../../theme/theme';
 import { Chip } from './Chip';
+import { HeroBackground } from './HeroBackground';
 import { Logo } from './Logo';
 
 interface CompactHeroProfile {
@@ -49,14 +48,7 @@ export function CompactHero(props: CompactHeroProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.hero, { height: insets.top + componentSizes.compactHeroHeight }]}>
-      <LinearGradient
-        colors={[appColors.primary, appColors.primaryDark]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <StatusBar style="light" />
+    <HeroBackground style={{ height: insets.top + componentSizes.compactHeroHeight }}>
         {props.profile ? (
           <View style={[styles.profileContent, { paddingTop: insets.top }]}>
             <View style={styles.profileRow}>
@@ -83,7 +75,7 @@ export function CompactHero(props: CompactHeroProps) {
           <View
             style={[
               styles.content,
-              { paddingTop: insets.top + spacing.xs, paddingBottom: spacing.sm },
+              { paddingTop: insets.top + spacing.xs, paddingBottom: spacing.xxl },
             ]}
           >
             <View style={styles.topRow}>
@@ -130,25 +122,26 @@ export function CompactHero(props: CompactHeroProps) {
             </View>
           </View>
         )}
-      </LinearGradient>
-    </View>
+    </HeroBackground>
   );
 }
 
-export function CompactHeroBody({
-  children,
-  style,
-}: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  return <View style={[styles.body, style]}>{children}</View>;
+interface HeroBodyProps extends PropsWithChildren {
+  style?: StyleProp<ViewStyle>;
+  overlap?: number;
 }
 
+export function HeroBody({
+  children,
+  style,
+  overlap = spacing.xl,
+}: HeroBodyProps) {
+  return <View style={[styles.body, { marginTop: -overlap }, style]}>{children}</View>;
+}
+
+export const CompactHeroBody = HeroBody;
+
 const styles = StyleSheet.create({
-  hero: {
-    overflow: 'hidden',
-    borderBottomLeftRadius: radii.large,
-    borderBottomRightRadius: radii.large,
-  },
-  gradient: { flex: 1 },
   content: {
     flex: 1,
     justifyContent: 'flex-start',
@@ -191,6 +184,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxl,
   },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   profileCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
@@ -213,10 +207,5 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     zIndex: 1,
-    marginTop: -spacing.xl,
-    overflow: 'hidden',
-    borderTopLeftRadius: radii.large,
-    borderTopRightRadius: radii.large,
-    backgroundColor: appColors.background,
   },
 });

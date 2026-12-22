@@ -1,12 +1,10 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
-import Svg, { Path } from 'react-native-svg';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { appColors, dashboardLayout, spacing, typography } from '../../theme/theme';
+import { appColors, spacing, typography } from '../../theme/theme';
 import { Logo } from './Logo';
+import { HeroBackground } from './HeroBackground';
 
 interface HeroHeaderProps extends PropsWithChildren {
   title: string;
@@ -50,14 +48,7 @@ export function HeroHeader({
   });
 
   return (
-    <Animated.View style={[styles.hero, { height: heroHeight, opacity: heroOpacity }]}>
-      <LinearGradient
-        colors={[appColors.primary, appColors.heroBottom]}
-        style={styles.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      >
-        <StatusBar style="light" />
+    <HeroBackground style={{ height: heroHeight, opacity: heroOpacity }}>
         <Animated.View
           style={[
             styles.content,
@@ -80,24 +71,11 @@ export function HeroHeader({
           </View>
           {children ? <Animated.View style={styles.children}>{children}</Animated.View> : null}
         </Animated.View>
-        <Svg
-          pointerEvents="none"
-          style={styles.wave}
-          width="100%"
-          height={dashboardLayout.heroWaveHeight}
-          viewBox="0 0 400 40"
-          preserveAspectRatio="none"
-        >
-          <Path d="M0 25 C95 40 170 8 260 19 C320 26 360 35 400 18 L400 40 L0 40 Z" fill={appColors.background} />
-        </Svg>
-      </LinearGradient>
-    </Animated.View>
+    </HeroBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { overflow: 'hidden' },
-  gradient: { flex: 1 },
   content: {
     paddingHorizontal: spacing.xl,
     gap: spacing.lg,
@@ -113,5 +91,4 @@ const styles = StyleSheet.create({
   subtitle: { color: appColors.heroText, fontSize: typography.body, lineHeight: typography.body + spacing.xs },
   actionSlot: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   children: { gap: spacing.md },
-  wave: { position: 'absolute', bottom: 0, left: 0 },
 });

@@ -36,6 +36,7 @@ jest.mock('../models/Budget.model', () => ({
 }));
 
 import { app } from '../app';
+import { getReportWeekDateRange } from '@family-expense-manager/shared';
 import { summarizeFamilyActivity } from '../controllers/dashboard.controller';
 import { getIstDateParts, getIstDayRange, getIstMonthRange } from '../utils/istDateRange';
 
@@ -154,6 +155,21 @@ beforeEach(() => {
 });
 
 describe('Phase 4 dashboard endpoints', () => {
+  it('uses the last seven IST dates through today, or through the selected past month end', () => {
+    expect(
+      getReportWeekDateRange(2026, 12, new Date('2026-12-22T12:00:00.000Z')),
+    ).toEqual({ startDate: '2026-12-16', endDate: '2026-12-22' });
+    expect(
+      getReportWeekDateRange(2026, 2, new Date('2026-12-22T12:00:00.000Z')),
+    ).toEqual({ startDate: '2026-02-22', endDate: '2026-02-28' });
+  });
+
+  it('crosses the IST month boundary when the current-month week starts in the previous month', () => {
+    expect(
+      getReportWeekDateRange(2027, 1, new Date('2027-01-03T12:00:00.000Z')),
+    ).toEqual({ startDate: '2026-12-28', endDate: '2027-01-03' });
+  });
+
   it('uses the authenticated family and excludes soft-deleted expenses in every aggregation', async () => {
     const response = await dashboardRequest('/api/v1/dashboard/summary?month=2&year=2026');
 
@@ -330,6 +346,53 @@ describe('Phase 4 dashboard endpoints', () => {
         },
       ]),
     );
+  });
+
+  it('includes December as the final month in a selected twelve-month range', async () => {
+    ExpenseModel.aggregate
+      .mockReset()
+      .mockResolvedValueOnce([{ month: 12, year: 2026, totalPaise: 12345 }]);
+
+    const response = await dashboardRequest(
+      '/api/v1/dashboard/monthly-trend?months=12&month=12&year=2026',
+    );
+    const trend = response.body.data.months as Array<{
+      month: number;
+      year: number;
+      totalPaise: number;
+    }>;
+    const match = getAggregatePipelines()[0][0].$match as {
+      expenseDate: { $gte: Date; $lt: Date };
+    };
+
+    expect(response.status).toBe(200);
+    expect(trend).toHaveLength(12);
+    expect(trend[0]).toEqual({ month: 1, year: 2026, totalPaise: 0 });
+    expect(trend[11]).toEqual({ month: 12, year: 2026, totalPaise: 12345 });
+    expect(match.expenseDate).toEqual({
+      $gte: new Date('2025-12-31T18:30:00.000Z'),
+      $lt: new Date('2026-12-31T18:30:00.000Z'),
+    });
+  });
+
+  it('includes the selected month across the year boundary in a six-month range', async () => {
+    ExpenseModel.aggregate
+      .mockReset()
+      .mockResolvedValueOnce([{ month: 1, year: 2027, totalPaise: 12345 }]);
+
+    const response = await dashboardRequest(
+      '/api/v1/dashboard/monthly-trend?months=6&month=1&year=2027',
+    );
+    const trend = response.body.data.months as Array<{
+      month: number;
+      year: number;
+      totalPaise: number;
+    }>;
+
+    expect(response.status).toBe(200);
+    expect(trend).toHaveLength(6);
+    expect(trend[0]).toEqual({ month: 8, year: 2026, totalPaise: 0 });
+    expect(trend[5]).toEqual({ month: 1, year: 2027, totalPaise: 12345 });
   });
 
   it('returns family-scoped pulse, streak, upcoming documents, and daily safe-to-spend', async () => {

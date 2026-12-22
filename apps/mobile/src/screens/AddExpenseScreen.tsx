@@ -31,7 +31,8 @@ import {
   ListRow,
   PrimaryButton,
   ReceiptPicker,
-  ScreenHeader,
+  HeroBody,
+  SlimHero,
   SecondaryButton,
   TextButton,
 } from '../components/ui';
@@ -360,16 +361,17 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader
+      <SlimHero
         title={t(isEditing ? 'expenses.editTitle' : 'expenses.addTitle')}
         onBack={onBack ?? (() => {})}
         close
         backAccessibilityLabel={t('common.back')}
       />
-      <KeyboardAvoidingView
-        style={styles.formArea}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <HeroBody overlap={spacing.lg}>
+        <KeyboardAvoidingView
+          style={styles.formArea}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
         <ScrollView
           style={styles.formScroll}
           contentContainerStyle={styles.formContent}
@@ -650,7 +652,8 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
             />
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </HeroBody>
 
         <Portal>
           <Modal
