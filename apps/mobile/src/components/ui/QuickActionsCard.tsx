@@ -39,7 +39,7 @@ export function QuickActionsCard({ actions, style, title, titleStyle, rightActio
               iconSize={iconSizes.medium}
               backgroundColor={action.backgroundColor ?? appColors.accentTint}
             />
-            <Text style={[styles.label, titleStyle]} numberOfLines={2}>
+            <Text style={[styles.label, titleStyle]} numberOfLines={1}>
               {action.label}
             </Text>
           </Pressable>
@@ -51,7 +51,7 @@ export function QuickActionsCard({ actions, style, title, titleStyle, rightActio
 
 const styles = StyleSheet.create({
   card: { paddingVertical: spacing.lg },
-  row: { flexDirection: 'row', gap: spacing.xs },
+  row: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1, minWidth: 0, minHeight: componentSizes.touchTarget, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   label: { color: appColors.text, fontSize: typography.caption, fontWeight: '600', textAlign: 'center' },
 });

@@ -413,6 +413,13 @@ export function ProfileScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Budget')}
           />
           <ListRow
+            title={t('allowances.title')}
+            subtitle={t('allowances.profileSubtitle')}
+            leading={<IconCircle icon="cash-multiple" backgroundColor={appColors.peach} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('Allowances')}
+          />
+          <ListRow
             title={t('profile.editProfile')}
             subtitle={t('profile.editProfileSubtitle')}
             leading={<IconCircle icon="account-edit-outline" backgroundColor={appColors.mint} />}

@@ -27,6 +27,8 @@ const expenseSchema = new Schema(
         message: 'Amount must be an integer in paise.',
       },
     },
+    allowanceId: { type: Schema.Types.ObjectId, ref: 'Allowance' },
+    isAllowanceExpense: { type: Boolean, default: false, required: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'ExpenseCategory', required: true },
     description: { type: String, trim: true, maxlength: 1000 },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
@@ -45,5 +47,6 @@ expenseSchema.index({ familyId: 1, isDeleted: 1, expenseDate: -1, createdAt: -1 
 expenseSchema.index({ familyId: 1, categoryId: 1 });
 expenseSchema.index({ familyId: 1, paidBy: 1, expenseDate: -1 });
 expenseSchema.index({ familyId: 1, createdBy: 1, expenseDate: -1 });
+expenseSchema.index({ familyId: 1, allowanceId: 1, isAllowanceExpense: 1, isDeleted: 1 });
 
 export const ExpenseModel = model('Expense', expenseSchema);

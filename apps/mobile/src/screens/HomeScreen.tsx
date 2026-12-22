@@ -25,11 +25,14 @@ import {
   SectionHeader,
   SkeletonPlaceholder,
   TrendChip,
+  TextButton,
 } from '../components/ui';
 import { useBudget } from '../hooks/useBudget';
+import { useAllowances } from '../hooks/useAllowances';
 import { useDashboard } from '../hooks/useDashboard';
 import { useReports } from '../hooks/useReports';
 import type {
+  Allowance,
   DashboardCategoryTotal,
   DashboardMemberTotal,
   DashboardRecentExpense,
@@ -56,6 +59,12 @@ export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<Props['navigation']>();
   const { user, family } = useAuth();
+  const {
+    allowances,
+    loading: allowancesLoading,
+    error: allowancesError,
+    refresh: refreshAllowances,
+  } = useAllowances();
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const { summary, extras, loading, error, refresh } = useDashboard(
@@ -84,7 +93,8 @@ export function HomeScreen() {
     refresh();
     refreshBudget();
     refreshReport();
-  }, [refresh, refreshBudget, refreshReport]);
+    refreshAllowances();
+  }, [refresh, refreshAllowances, refreshBudget, refreshReport]);
 
   const openHistory = useCallback(
     (filter?: { categoryId?: string; memberId?: string }) => {
@@ -109,29 +119,33 @@ export function HomeScreen() {
 
   const actions = [
     {
-      label: t('dashboard.addExpenseAction'),
-      icon: 'plus-circle-outline' as const,
-      onPress: () => navigation.navigate('AddExpense'),
-    },
-    {
-      label: t('dashboard.documentsAction'),
+      label: t('allowances.documentsAction'),
       icon: 'folder-outline' as const,
+      backgroundColor: appColors.sky,
       onPress: () =>
         navigation.navigate('ProfileStack', { screen: 'FamilyDocuments' }),
     },
     {
-      label: t('dashboard.reportsAction'),
-      icon: 'chart-box-outline' as const,
-      onPress: () => navigation.navigate('Reports'),
-    },
-    {
-      label: t('dashboard.budgetAction'),
+      label: t('allowances.budgetAction'),
       icon: 'wallet-outline' as const,
+      backgroundColor: appColors.butter,
       onPress: () =>
         navigation.navigate('ProfileStack', {
           screen: 'Budget',
           params: { month: selectedMonth.month, year: selectedMonth.year },
         }),
+    },
+    {
+      label: t('allowances.shortTitle'),
+      icon: 'cash-multiple' as const,
+      backgroundColor: appColors.mint,
+      onPress: () => navigation.navigate('ProfileStack', { screen: 'Allowances' }),
+    },
+    {
+      label: t('allowances.membersAction'),
+      icon: 'account-group-outline' as const,
+      backgroundColor: appColors.lavender,
+      onPress: () => navigation.navigate('ProfileStack', { screen: 'ProfileHome' }),
     },
   ];
 
@@ -232,6 +246,26 @@ export function HomeScreen() {
           actions={actions}
           title={t('dashboard.quickActions')}
         />
+
+        {allowancesError ? (
+          <AppCard>
+            <Text style={styles.errorText}>{allowancesError}</Text>
+            <PrimaryButton label={t('common.retry')} onPress={refreshAllowances} />
+          </AppCard>
+        ) : null}
+        {allowancesLoading ? (
+          <AppCard title={t('allowances.homeTitle')}>
+            <SkeletonPlaceholder lines={2} />
+          </AppCard>
+        ) : allowances.some((allowance) => allowance.isActive) ? (
+          <AllowanceHomeCard
+            allowances={allowances}
+            isAdmin={family?.role === 'admin'}
+            locale={locale}
+            translate={t}
+            onPress={() => navigation.navigate('ProfileStack', { screen: 'Allowances' })}
+          />
+        ) : null}
 
         {error || budgetError ? (
           <AppCard>
@@ -566,6 +600,66 @@ function SafeToSpendCard({
   );
 }
 
+function AllowanceHomeCard({
+  allowances,
+  isAdmin,
+  locale,
+  translate,
+  onPress,
+}: {
+  allowances: Allowance[];
+  isAdmin: boolean;
+  locale: string;
+  translate: TFunction;
+  onPress: () => void;
+}) {
+  const activeAllowances = allowances.filter((item) => item.isActive);
+  const totalGiven = activeAllowances.reduce((sum, item) => sum + item.totalGivenPaise, 0);
+  const totalSpent = activeAllowances.reduce((sum, item) => sum + item.spentPaise, 0);
+  const remaining = activeAllowances.reduce((sum, item) => sum + Math.max(item.remainingPaise, 0), 0);
+  const over = activeAllowances.reduce((sum, item) => sum + item.overPaise, 0);
+  const isOver = activeAllowances.some((item) => item.status === 'over');
+  const isLow = activeAllowances.some((item) => item.isLow);
+  const statusColor = isOver ? appColors.danger : isLow ? appColors.warning : appColors.success;
+
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}>
+      <AppCard
+        title={translate('allowances.homeTitle')}
+        rightAction={
+          <TextButton
+            label={translate('allowances.viewAll')}
+            onPress={onPress}
+            style={styles.allowanceViewButton}
+          />
+        }
+      >
+        <Text style={styles.allowanceSummary} numberOfLines={1}>
+          {isAdmin
+            ? translate('allowances.homeAdminSummary', {
+                count: activeAllowances.length,
+                amount: formatPaise(remaining, locale),
+              })
+            : translate('allowances.homeSummary', { amount: formatPaise(remaining, locale) })}
+        </Text>
+        <ProgressBar
+          progress={totalGiven > 0 ? totalSpent / totalGiven : 0}
+          color={statusColor}
+        />
+        {isOver ? (
+          <Text style={[styles.allowanceAlert, { color: appColors.danger }]} numberOfLines={2}>
+            {translate('allowances.overAlert', { amount: formatPaise(over, locale) })}
+          </Text>
+        ) : isLow ? (
+          <Text style={[styles.allowanceAlert, { color: appColors.warning }]} numberOfLines={2}>
+            {translate('allowances.lowAlert')}
+          </Text>
+        ) : null}
+      </AppCard>
+    </Pressable>
+  );
+}
+
 function CategorySpendRow({
   category,
   totalPaise,
@@ -748,6 +842,9 @@ const styles = StyleSheet.create({
   promptCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
   cardTitle: { color: appColors.text, fontSize: typography.subtitle, fontWeight: '700' },
   mutedText: { color: appColors.secondaryText, fontSize: typography.caption },
+  allowanceViewButton: { minHeight: componentSizes.touchTarget - spacing.xs, marginRight: -spacing.md },
+  allowanceSummary: { color: appColors.text, fontSize: typography.body, fontWeight: '700' },
+  allowanceAlert: { fontSize: typography.caption, fontWeight: '700' },
   safeSpendText: { color: appColors.text, fontSize: typography.subtitle, lineHeight: typography.subtitle + 6, fontWeight: '700' },
   exceededText: { color: appColors.danger },
   budgetMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },

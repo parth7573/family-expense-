@@ -15,6 +15,7 @@ interface ListRowProps {
   right?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
+  minHeight?: number;
 }
 
 export function ListRow({
@@ -27,6 +28,7 @@ export function ListRow({
   right,
   onPress,
   accessibilityLabel,
+  minHeight,
 }: ListRowProps) {
   return (
     <TouchableRipple
@@ -37,7 +39,7 @@ export function ListRow({
       style={styles.ripple}
       borderless
     >
-      <View style={styles.row}>
+      <View style={[styles.row, minHeight ? { minHeight } : null]}>
         {leading || icon ? (
           <View style={styles.leading}>
             {leading ??

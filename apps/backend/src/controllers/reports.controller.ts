@@ -270,6 +270,7 @@ async function getCsvRows(
       $match: {
         familyId,
         isDeleted: false,
+        isAllowanceExpense: { $ne: true },
         expenseDate: { $gte: start, $lt: end },
       },
     },

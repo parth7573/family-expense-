@@ -50,12 +50,13 @@ export const createDocument: RequestHandler = asyncHandler(async (request, respo
   let asset: StoredCloudinaryAsset | undefined;
   let documentId: Types.ObjectId | undefined;
   try {
-    asset = await uploadCloudinaryAsset(
+    const uploadedAsset = await uploadCloudinaryAsset(
       file.buffer,
       `families/${familyId}/documents`,
       file.resourceType,
       file.format,
     );
+    asset = { ...uploadedAsset, format: file.format };
     documentId = new Types.ObjectId();
     const [document] = await FamilyDocumentModel.create([
       {
@@ -154,13 +155,16 @@ export const updateDocument: RequestHandler = asyncHandler(async (request, respo
     reminderEnabled?: boolean;
   };
   const file = request.file ? validateDocumentUpload(request) : null;
-  const nextAsset = file
+  const uploadedAsset = file
     ? await uploadCloudinaryAsset(
         file.buffer,
         `families/${familyId}/documents`,
         file.resourceType,
         file.format,
       )
+    : null;
+  const nextAsset = uploadedAsset && file
+    ? { ...uploadedAsset, format: file.format }
     : null;
   const before = auditDocument(document);
   if (input.title !== undefined) document.title = input.title;

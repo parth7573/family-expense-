@@ -48,6 +48,7 @@ import {
 import type { CreateCategoryInput, ExpenseCategory } from '../services/api/types';
 import type { MainTabParamList } from '../navigation/types';
 import { useCategories } from '../hooks/useCategories';
+import { useAllowances } from '../hooks/useAllowances';
 import { useAuth } from '../store/AuthContext';
 import {
   appColors,
@@ -86,10 +87,12 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
     error: categoriesError,
     refresh,
   } = useCategories();
+  const { allowances } = useAllowances();
   const [amountInput, setAmountInput] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [title, setTitle] = useState('');
   const [paidById, setPaidById] = useState(user?.id ?? '');
+  const [selectedAllowanceId, setSelectedAllowanceId] = useState('');
   const [expenseDate, setExpenseDate] = useState(new Date());
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [notes, setNotes] = useState('');
@@ -104,6 +107,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [amountActive, setAmountActive] = useState(true);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [paidByPickerVisible, setPaidByPickerVisible] = useState(false);
+  const [paidFromPickerVisible, setPaidFromPickerVisible] = useState(false);
   const [categoryDialogVisible, setCategoryDialogVisible] = useState(false);
   const [moreCategoriesVisible, setMoreCategoriesVisible] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -124,6 +128,12 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const isEditing = Boolean(expenseId);
   const currentUser = family?.members.find((member) => member.userId === user?.id);
   const selectedMember = family?.members.find((member) => member.userId === paidById);
+  const ownActiveAllowances = allowances.filter(
+    (allowance) => allowance.memberUserId === user?.id && allowance.isActive,
+  );
+  const selectedAllowance = ownActiveAllowances.find(
+    (allowance) => allowance.id === selectedAllowanceId,
+  );
   const availableCategories = useMemo(() => {
     const active = categories.filter((category) => category.isActive);
     if (editingCategory && !active.some((category) => category.id === editingCategory.id)) {
@@ -219,6 +229,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         setEditingCategory(expense.category);
         setTitle(expense.title);
         setPaidById(expense.paidBy.id);
+        setSelectedAllowanceId(expense.allowanceId ?? '');
         setExpenseDate(new Date(expense.expenseDate));
         setPaymentMethod(expense.paymentMethod);
         setNotes(expense.notes ?? '');
@@ -295,6 +306,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
         amountPaise,
         categoryId: selectedCategoryId,
         paidBy: paidById || user?.id,
+        allowanceId: selectedAllowanceId || null,
         paymentMethod,
         expenseDate: expenseDate.toISOString(),
         notes: notes.trim(),
@@ -336,6 +348,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
       setSelectedCategoryId('');
       setTitle('');
       setPaidById(user?.id ?? '');
+      setSelectedAllowanceId('');
       setExpenseDate(new Date());
       setPaymentMethod('cash');
       setNotes('');
@@ -344,7 +357,11 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
       setReceiptRemoved(false);
       setHasPersistedReceipt(false);
       setAmountActive(false);
-      showSuccess(t(expenseId ? 'expenses.expenseUpdated' : 'expenses.expenseAdded'));
+      showSuccess(
+        selectedAllowance
+          ? t('allowances.expenseSaved', { name: selectedAllowance.name })
+          : t(expenseId ? 'expenses.expenseUpdated' : 'expenses.expenseAdded'),
+      );
       onSaved?.();
     } catch (saveError) {
       setError(friendlyError(saveError, t));
@@ -470,6 +487,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                     <View style={styles.fieldDivider} />
                     <Pressable
                       accessibilityRole="button"
+                      disabled={Boolean(selectedAllowanceId)}
                       onPress={() => {
                         Keyboard.dismiss();
                         setAmountActive(false);
@@ -483,6 +501,32 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                       </Text>
                       <MaterialCommunityIcons name="chevron-down" size={iconSizes.medium} color={appColors.secondaryText} />
                     </Pressable>
+                    {ownActiveAllowances.length > 0 ? (
+                    <>
+                      <View style={styles.fieldDivider} />
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setAmountActive(false);
+                          setPaidFromPickerVisible(true);
+                        }}
+                        style={styles.fieldRow}
+                      >
+                        <Text style={styles.fieldLabel}>{t('allowances.paidFrom')}</Text>
+                        <Text style={styles.fieldValue} numberOfLines={1}>
+                          {selectedAllowance
+                            ? t('allowances.myAllowance', { name: selectedAllowance.name })
+                            : t('allowances.familyFunds')}
+                        </Text>
+                        <MaterialCommunityIcons
+                          name="chevron-down"
+                          size={iconSizes.medium}
+                          color={appColors.secondaryText}
+                        />
+                      </Pressable>
+                    </>
+                    ) : null}
                     <View style={styles.fieldDivider} />
                     <Pressable
                       accessibilityRole="button"
@@ -812,6 +856,55 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
                     ? `${member.name} (${t('expenses.me')})`
                     : member.name}
                 </Button>
+              ))}
+            </View>
+          </Modal>
+          <Modal
+            visible={paidFromPickerVisible}
+            onDismiss={() => setPaidFromPickerVisible(false)}
+            contentContainerStyle={styles.sheet}
+          >
+            <View style={styles.modalContent}>
+              <Text variant="titleLarge" style={styles.sectionTitle}>
+                {t('allowances.paidFrom')}
+              </Text>
+              <ListRow
+                title={t('allowances.familyFunds')}
+                icon="home-outline"
+                right={
+                  !selectedAllowanceId ? (
+                    <MaterialCommunityIcons
+                      name="check-circle"
+                      size={iconSizes.medium}
+                      color={appColors.primary}
+                    />
+                  ) : undefined
+                }
+                onPress={() => {
+                  setSelectedAllowanceId('');
+                  setPaidFromPickerVisible(false);
+                }}
+              />
+              {ownActiveAllowances.map((allowance) => (
+                <ListRow
+                  key={allowance.id}
+                  title={t('allowances.myAllowance', { name: allowance.name })}
+                  icon="wallet-outline"
+                  right={
+                    selectedAllowanceId === allowance.id ? (
+                      <MaterialCommunityIcons
+                        name="check-circle"
+                        size={iconSizes.medium}
+                        color={appColors.primary}
+                      />
+                    ) : undefined
+                  }
+                  onPress={() => {
+                    setSelectedAllowanceId(allowance.id);
+                    setPaidById(user?.id ?? '');
+                    setPaidFromPickerVisible(false);
+                  }}
+                />
               ))}
             </View>
           </Modal>

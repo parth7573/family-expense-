@@ -53,7 +53,9 @@ export function uploadMemoryFile(
   file: VerifiedUpload,
   folder: string,
 ): Promise<StoredCloudinaryAsset> {
-  return uploadCloudinaryAsset(file.buffer, folder, file.resourceType, file.format);
+  return uploadCloudinaryAsset(file.buffer, folder, file.resourceType, file.format).then(
+    (asset) => ({ ...asset, format: file.format }),
+  );
 }
 
 export function validateDocumentUpload(request: Request): VerifiedUpload {
@@ -71,7 +73,7 @@ export function validateDocumentUpload(request: Request): VerifiedUpload {
   return {
     buffer: file.buffer,
     mimeType,
-    format: detected,
+    format: normalizeFormat(detected),
     resourceType: detected === 'pdf' ? 'raw' : 'image',
     size: file.size,
   };
@@ -90,10 +92,14 @@ export function validateImageUpload(request: Request): VerifiedUpload {
   return {
     buffer: file.buffer,
     mimeType: file.mimetype,
-    format: detected,
+    format: normalizeFormat(detected),
     resourceType: 'image',
     size: file.size,
   };
+}
+
+function normalizeFormat(format: 'jpeg' | 'png' | 'webp' | 'pdf'): string {
+  return format === 'jpeg' ? 'jpg' : format;
 }
 
 function detectFileType(buffer: Buffer): 'jpeg' | 'png' | 'webp' | 'pdf' | null {

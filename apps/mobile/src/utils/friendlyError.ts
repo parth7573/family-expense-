@@ -13,6 +13,10 @@ const apiMessageKeys: Record<string, string> = {
   'Choose an active category from this family.': 'errors.categoryUnavailable',
   'Choose an active member of this family.': 'errors.paidByUnavailable',
   'The selected family member is not available.': 'errors.memberUnavailable',
+  'Choose an active allowance from this family.': 'errors.allowanceUnavailable',
+  'This allowance belongs to another family member.': 'errors.allowanceOwnerOnly',
+  'You can only use your own allowance.': 'errors.allowanceOwnOnly',
+  'This allowance is outside its active date range.': 'errors.allowanceDateRange',
   'You can only change expenses you added.': 'errors.expensePermission',
   'Expense not found.': 'errors.expenseNotFound',
   'You can only change documents you uploaded.': 'errors.documentPermission',
@@ -65,6 +69,9 @@ export function friendlyError(error: unknown, t: TFunction): string {
 
     if (isKnownDocumentUploadFailure) {
       return `${t('documents.uploadFailed')} (HTTP ${status}, code 4000)`;
+    }
+    if (isDocumentUpload && status === 400 && message === 'Database validation failed.') {
+      return `${t('documents.uploadFailed')} (HTTP ${status})`;
     }
 
     const backendMessage = messages.find(

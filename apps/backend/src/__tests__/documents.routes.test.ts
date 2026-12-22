@@ -179,7 +179,7 @@ describe('family document routes', () => {
 
   it('uploads PDF documents as raw Cloudinary assets and signs them with the stored format', async () => {
     const pdfAsset = {
-      publicId: 'private/policy',
+      publicId: 'private/policy.pdf',
       resourceType: 'raw',
       format: 'pdf',
       bytes: 12,
@@ -221,6 +221,51 @@ describe('family document routes', () => {
     expect(getSignedAssetUrl).toHaveBeenNthCalledWith(2, pdfAsset);
     expect(response.body.data.document.image.format).toBe('pdf');
     expect(response.body.data.document.image.thumbnailUrl).toBe('https://signed.test/full');
+  });
+
+  it('uploads JPEG documents with the normalized jpg format and returns signed URLs', async () => {
+    const imageAsset = {
+      publicId: 'private/photo',
+      resourceType: 'image',
+      format: 'jpg',
+      bytes: 4,
+    };
+    const createdDocument = {
+      _id: documentId,
+      familyId: familyA,
+      uploadedBy: { _id: userA, displayName: 'Member A', profileImage: null },
+      title: 'Family photo',
+      type: 'other',
+      image: imageAsset,
+      notes: null,
+      expiryDate: null,
+      reminderEnabled: false,
+      isDeleted: false,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      populate: jest.fn().mockResolvedValue(undefined),
+    };
+    mocked(uploadCloudinaryAsset).mockResolvedValueOnce(imageAsset);
+    mocked(FamilyDocumentModel.create).mockResolvedValueOnce([createdDocument]);
+
+    const response = await auth(request(app).post('/api/v1/documents'))
+      .field('title', 'Family photo')
+      .field('type', 'other')
+      .attach('file', Buffer.from([0xff, 0xd8, 0xff, 0x00]), {
+        filename: 'photo.jpeg',
+        contentType: 'image/jpeg',
+      });
+
+    expect(response.status).toBe(201);
+    expect(uploadCloudinaryAsset).toHaveBeenCalledWith(
+      expect.any(Buffer),
+      `families/${familyA}/documents`,
+      'image',
+      'jpg',
+    );
+    expect(response.body.data.document.image.format).toBe('jpg');
+    expect(response.body.data.document.image.url).toBe('https://signed.test/full');
+    expect(response.body.data.document.image.thumbnailUrl).toBe('https://signed.test/thumbnail');
   });
 
   it('logs safe upload diagnostics and returns the backend error code', async () => {

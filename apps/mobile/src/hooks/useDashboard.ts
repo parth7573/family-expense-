@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDashboardHomeExtras, getDashboardSummary } from '../services/api/dashboard';
+import { subscribeToAllowanceMutations } from '../services/api/allowances';
 import { subscribeToExpenseMutations } from '../services/api/expenses';
 import type { DashboardHomeExtras, DashboardSummary } from '../services/api/types';
 import { friendlyError } from '../utils/friendlyError';
@@ -19,7 +20,14 @@ export function useDashboard(month: number, year: number) {
     setRequestVersion((version) => version + 1);
   }, []);
 
-  useEffect(() => subscribeToExpenseMutations(refresh), [refresh]);
+  useEffect(() => {
+    const unsubscribeExpenses = subscribeToExpenseMutations(refresh);
+    const unsubscribeAllowances = subscribeToAllowanceMutations(refresh);
+    return () => {
+      unsubscribeExpenses();
+      unsubscribeAllowances();
+    };
+  }, [refresh]);
 
   useEffect(() => {
     let active = true;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from './env';
 
@@ -21,20 +22,26 @@ export async function uploadCloudinaryAsset(
   resourceType: 'image' | 'raw',
   format?: string,
 ): Promise<StoredCloudinaryAsset> {
+  const validatedFormat = normalizeFormat(format);
+  const rawPublicId =
+    resourceType === 'raw' && validatedFormat
+      ? `${randomUUID()}.${validatedFormat}`
+      : undefined;
   const uploaded = await new Promise<{
-    public_id: string;
+    public_id?: string;
     resource_type: string;
-    format: string;
-    bytes: number;
+    format?: string;
+    bytes?: number;
   }>((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
         resource_type: resourceType,
-        ...(resourceType === 'raw' && format ? { format } : {}),
+        ...(rawPublicId ? { public_id: rawPublicId } : {}),
+        ...(resourceType === 'raw' && validatedFormat ? { format: validatedFormat } : {}),
         type: 'authenticated',
         overwrite: false,
-        unique_filename: true,
+        unique_filename: !rawPublicId,
       },
       (error, result) => {
         if (error) {
@@ -51,14 +58,24 @@ export async function uploadCloudinaryAsset(
     stream.end(buffer);
   });
 
-  if (uploaded.resource_type !== 'image' && uploaded.resource_type !== 'raw') {
-    throw new Error('Cloudinary returned an unsupported resource type.');
+  if (uploaded.resource_type !== resourceType) {
+    throw new Error('Cloudinary returned an unexpected resource type.');
   }
+  const storedFormat = validatedFormat ?? normalizeFormat(uploaded.format);
+  if (!storedFormat) throw new Error('Cloudinary returned no asset format.');
+  const returnedPublicId =
+    uploaded.public_id ?? (rawPublicId ? `${folder}/${rawPublicId}` : undefined);
+  if (!returnedPublicId) throw new Error('Cloudinary returned no asset public ID.');
+  const publicId =
+    resourceType === 'raw' && !returnedPublicId.toLowerCase().endsWith(`.${storedFormat}`)
+      ? `${returnedPublicId}.${storedFormat}`
+      : returnedPublicId;
+
   return {
-    publicId: uploaded.public_id,
+    publicId,
     resourceType: uploaded.resource_type,
-    format: uploaded.format,
-    bytes: uploaded.bytes,
+    format: storedFormat,
+    bytes: uploaded.bytes && uploaded.bytes > 0 ? uploaded.bytes : buffer.length,
   };
 }
 
@@ -90,4 +107,10 @@ export async function deleteCloudinaryAsset(asset: StoredCloudinaryAsset): Promi
   if (result.result !== 'ok' && result.result !== 'not found') {
     throw new Error('Cloudinary could not delete the private asset.');
   }
+}
+
+function normalizeFormat(format?: string): string | undefined {
+  if (!format) return undefined;
+  const normalized = format.toLowerCase();
+  return normalized === 'jpeg' ? 'jpg' : normalized;
 }
