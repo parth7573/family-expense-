@@ -1,7 +1,8 @@
 import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 import { BudgetModel } from '../models/Budget.model';
-import { ExpenseCategoryModel } from '../models/ExpenseCategory.model';
+import { FamilyMemberModel } from '../models/FamilyMember.model';
+import { UserModel } from '../models/User.model';
 import { AuditLogModel } from '../models/AuditLog.model';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -20,7 +21,7 @@ interface BudgetRecord {
   month: number;
   year: number;
   totalBudgetPaise: number;
-  categoryLimits: { categoryId: Types.ObjectId; limitPaise: number }[];
+  memberLimits?: { userId: Types.ObjectId; limitPaise: number }[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -33,9 +34,10 @@ export const getBudget: RequestHandler = asyncHandler(async (request, response) 
   const current = getIstDateParts(new Date());
   const month = query.month ?? current.month;
   const year = query.year ?? current.year;
-  const [budget, analytics] = await Promise.all([
+  const [budget, analytics, memberships] = await Promise.all([
     BudgetModel.findOne({ familyId, month, year }).lean<BudgetRecord | null>(),
     getMonthlyAnalytics(familyId, year, month),
+    FamilyMemberModel.find({ familyId, status: 'active' }).select('userId').lean<{ userId: Types.ObjectId }[]>(),
   ]);
   let suggestedFrom: BudgetRecord | null = null;
   if (!budget) {
@@ -50,41 +52,34 @@ export const getBudget: RequestHandler = asyncHandler(async (request, response) 
   const usage = budget
     ? calculateUsage(analytics.totalPaise, budget.totalBudgetPaise)
     : null;
-  const categorySpending = new Map(
-    analytics.byCategory.map((category) => [category.categoryId, category]),
+  const userIds = memberships.map(({ userId }) => userId);
+  const users = await UserModel.find({ _id: { $in: userIds }, isActive: true })
+    .select('displayName profileImage')
+    .lean<{ _id: Types.ObjectId; displayName: string; profileImage?: string | null }[]>();
+  const userMap = new Map(users.map((member) => [member._id.toString(), member]));
+  const spentByMember = new Map(analytics.byMember.map((member) => [member.userId, member.totalPaise]));
+  const limitsByMember = new Map(
+    (budget?.memberLimits ?? []).map((limit) => [limit.userId.toString(), limit.limitPaise]),
   );
-  const categoryUsage = budget
-    ? await Promise.all(
-        budget.categoryLimits.map(async (limit) => {
-          const category = categorySpending.get(limit.categoryId.toString());
-          const metadata = category
-            ? null
-            : await ExpenseCategoryModel.findOne({
-                _id: limit.categoryId,
-                isDeleted: { $ne: true },
-                $or: [{ isSystem: true }, { familyId }],
-              })
-                .select('name translationKey iconKey colorKey')
-                .lean<{
-                  name: string;
-                  translationKey?: string;
-                  iconKey: string;
-                  colorKey: string;
-                } | null>();
-          const spentPaise = category?.totalPaise ?? 0;
-          return {
-            categoryId: limit.categoryId.toString(),
-            name: category?.name ?? metadata?.name ?? 'Other',
-            translationKey: category?.translationKey ?? metadata?.translationKey ?? null,
-            icon: category?.icon ?? metadata?.iconKey ?? 'dots-horizontal-circle-outline',
-            color: category?.color ?? metadata?.colorKey ?? 'sky',
-            limitPaise: limit.limitPaise,
-            spentPaise,
-            ...calculateUsage(spentPaise, limit.limitPaise),
-          };
-        }),
-      )
-    : [];
+  const memberUsage = memberships.map(({ userId }) => {
+    const id = userId.toString();
+    const member = userMap.get(id);
+    const spentPaise = spentByMember.get(id) ?? 0;
+    const configuredLimit = limitsByMember.get(id);
+    const limitPaise = configuredLimit !== undefined && configuredLimit > 0
+      ? configuredLimit
+      : null;
+    return {
+      userId: id,
+      name: member?.displayName ?? '',
+      avatar: member?.profileImage ?? null,
+      limitPaise,
+      spentPaise,
+      remainingPaise: limitPaise === null ? null : limitPaise - spentPaise,
+      percentUsed: limitPaise && limitPaise > 0 ? Math.round((spentPaise / limitPaise) * 1000) / 10 : 0,
+      status: limitPaise === null ? 'ok' : calculateUsage(spentPaise, limitPaise).status,
+    };
+  });
 
   return sendSuccess(response, 'Budget loaded.', {
     month,
@@ -94,7 +89,7 @@ export const getBudget: RequestHandler = asyncHandler(async (request, response) 
     remainingPaise: usage?.remainingPaise ?? null,
     percentUsed: usage?.percentUsed ?? null,
     status: usage?.status ?? null,
-    categoryUsage,
+    memberUsage,
     suggestedFrom: suggestedFrom ? serializeBudget(suggestedFrom) : null,
   });
 });
@@ -103,9 +98,9 @@ export const upsertBudget: RequestHandler = asyncHandler(async (request, respons
   const familyId = requireFamilyId(request);
   const user = requireUser(request);
   const input = upsertBudgetSchema.parse(request.body);
-  await validateFamilyCategories(
+  await validateFamilyMembers(
     familyId,
-    input.categoryLimits.map(({ categoryId }) => categoryId),
+    input.memberLimits.map(({ userId }) => userId),
   );
   const filter = { familyId, month: input.month, year: input.year };
   const before = await BudgetModel.findOne(filter).lean<BudgetRecord | null>();
@@ -114,8 +109,8 @@ export const upsertBudget: RequestHandler = asyncHandler(async (request, respons
     {
       $set: {
         totalBudgetPaise: input.totalBudgetPaise,
-        categoryLimits: input.categoryLimits.map((limit) => ({
-          categoryId: new Types.ObjectId(limit.categoryId),
+        memberLimits: input.memberLimits.map((limit) => ({
+          userId: new Types.ObjectId(limit.userId),
           limitPaise: limit.limitPaise,
         })),
       },
@@ -142,15 +137,21 @@ export const copyPreviousBudget: RequestHandler = asyncHandler(async (request, r
 
   const filter = { familyId, month: input.month, year: input.year };
   const before = await BudgetModel.findOne(filter).lean<BudgetRecord | null>();
+  const activeMemberships = await FamilyMemberModel.find({ familyId, status: 'active' })
+    .select('userId')
+    .lean<{ userId: Types.ObjectId }[]>();
+  const activeIds = new Set(activeMemberships.map(({ userId }) => userId.toString()));
   const copied = await BudgetModel.findOneAndUpdate(
     filter,
     {
       $set: {
         totalBudgetPaise: source.totalBudgetPaise,
-        categoryLimits: source.categoryLimits.map((limit) => ({
-          categoryId: limit.categoryId,
+        memberLimits: (source.memberLimits ?? [])
+          .filter((limit) => activeIds.has(limit.userId.toString()))
+          .map((limit) => ({
+          userId: limit.userId,
           limitPaise: limit.limitPaise,
-        })),
+          })),
       },
     },
     { new: true, upsert: true, runValidators: true },
@@ -161,20 +162,19 @@ export const copyPreviousBudget: RequestHandler = asyncHandler(async (request, r
   return sendSuccess(response, 'Previous budget copied.', { budget: serializeBudget(copied) });
 });
 
-async function validateFamilyCategories(
+async function validateFamilyMembers(
   familyId: Types.ObjectId,
-  categoryIds: string[],
+  userIds: string[],
 ): Promise<void> {
-  if (!categoryIds.length) return;
-  const ids = categoryIds.map((id) => new Types.ObjectId(id));
-  const count = await ExpenseCategoryModel.countDocuments({
-    _id: { $in: ids },
-    isDeleted: { $ne: true },
-    isActive: true,
-    $or: [{ isSystem: true }, { familyId }],
+  if (!userIds.length) return;
+  const ids = userIds.map((id) => new Types.ObjectId(id));
+  const count = await FamilyMemberModel.countDocuments({
+    userId: { $in: ids },
+    familyId,
+    status: 'active',
   });
   if (count !== ids.length) {
-    throw new AppError('Choose active categories from this family.', 400);
+    throw new AppError('Choose active members from this family.', 400);
   }
 }
 
@@ -196,8 +196,8 @@ function serializeBudget(budget: BudgetRecord) {
     month: budget.month,
     year: budget.year,
     totalBudgetPaise: budget.totalBudgetPaise,
-    categoryLimits: budget.categoryLimits.map((limit) => ({
-      categoryId: limit.categoryId.toString(),
+    memberLimits: (budget.memberLimits ?? []).map((limit) => ({
+      userId: limit.userId.toString(),
       limitPaise: limit.limitPaise,
     })),
     createdAt: budget.createdAt?.toISOString() ?? null,

@@ -122,7 +122,6 @@ export async function getMonthlyAnalytics(
       $match: {
         familyId,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
         expenseDate: { $gte: start, $lt: end },
       },
     },
@@ -279,7 +278,6 @@ export async function getYearlyAnalytics(
       $match: {
         familyId,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
         expenseDate: { $gte: start, $lt: end },
       },
     },

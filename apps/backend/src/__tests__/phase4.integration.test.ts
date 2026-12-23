@@ -35,9 +35,6 @@ jest.mock('../models/Budget.model', () => ({
   BudgetModel: { aggregate: jest.fn() },
 }));
 
-jest.mock('../services/allowance.service', () => ({
-  getAllowanceAlerts: jest.fn().mockResolvedValue([]),
-}));
 
 import { app } from '../app';
 import { getReportWeekDateRange } from '@family-expense-manager/shared';
@@ -185,7 +182,6 @@ describe('Phase 4 dashboard endpoints', () => {
         expect.objectContaining({
           familyId: familyA._id,
           isDeleted: false,
-          isAllowanceExpense: { $ne: true },
         }),
       );
     }
@@ -352,7 +348,6 @@ describe('Phase 4 dashboard endpoints', () => {
           $match: expect.objectContaining({
             familyId: familyA._id,
             isDeleted: false,
-            isAllowanceExpense: { $ne: true },
           }),
         },
       ]),
@@ -449,7 +444,6 @@ describe('Phase 4 dashboard endpoints', () => {
     expect(activityPipeline[0].$match).toEqual({
       familyId: familyA._id,
       isDeleted: false,
-      isAllowanceExpense: { $ne: true },
       createdAt: { $lt: todayRange.end },
     });
     expect(JSON.stringify(activityPipeline)).toContain('Asia/Kolkata');
@@ -472,7 +466,6 @@ describe('Phase 4 dashboard endpoints', () => {
       expect.objectContaining({
         familyId: familyA._id,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
       }),
     );
   });
@@ -510,7 +503,6 @@ describe('Phase 4 dashboard endpoints', () => {
       addedTodayUserIds: [],
       streakDays: 0,
       upcomingDocuments: [],
-      allowanceAlerts: [],
       safeToSpendPaise: null,
     });
   });

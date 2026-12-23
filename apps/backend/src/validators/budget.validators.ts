@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid category identifier.');
+const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid member identifier.');
 const monthSchema = z.coerce.number().int().min(1).max(12);
 const yearSchema = z.coerce.number().int().min(2000).max(9999);
 const monthYearFields = {
@@ -25,19 +25,19 @@ export const upsertBudgetSchema = z
     month: monthSchema,
     year: yearSchema,
     totalBudgetPaise: z.number().int().safe().min(1),
-    categoryLimits: z
+    memberLimits: z
       .array(
         z
           .object({
-            categoryId: objectIdSchema,
+            userId: objectIdSchema,
             limitPaise: z.number().int().safe().min(0),
           })
           .strict(),
       )
       .max(100)
       .refine(
-        (limits) => new Set(limits.map(({ categoryId }) => categoryId.toLowerCase())).size === limits.length,
-        'Each category may only have one budget limit.',
+        (limits) => new Set(limits.map(({ userId }) => userId.toLowerCase())).size === limits.length,
+        'Each member may only have one budget limit.',
       ),
   })
   .strict();

@@ -17,7 +17,6 @@ import { healthRouter } from './routes/health.routes';
 import { budgetsRouter } from './routes/budgets.routes';
 import { reportsRouter } from './routes/reports.routes';
 import { usersRouter } from './routes/users.routes';
-import { allowancesRouter } from './routes/allowances.routes';
 
 export const app = express();
 
@@ -49,7 +48,6 @@ app.use('/api/v1/families', familiesRouter);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/budgets', budgetsRouter);
-app.use('/api/v1/allowances', allowancesRouter);
 app.use('/api/v1/reports', reportsRouter);
 app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/expenses', expensesRouter);

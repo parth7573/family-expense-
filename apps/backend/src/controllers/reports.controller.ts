@@ -4,6 +4,7 @@ import type { Request, RequestHandler } from 'express';
 import PDFDocument from 'pdfkit';
 import { Types } from 'mongoose';
 import { BudgetModel } from '../models/Budget.model';
+import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { ExpenseCategoryModel } from '../models/ExpenseCategory.model';
 import { ExpenseModel } from '../models/Expense.model';
 import { FamilyModel } from '../models/Family.model';
@@ -23,7 +24,7 @@ interface BudgetRecord {
   month: number;
   year: number;
   totalBudgetPaise: number;
-  categoryLimits: { categoryId: Types.ObjectId; limitPaise: number }[];
+  memberLimits?: { userId: Types.ObjectId; limitPaise: number }[];
 }
 
 interface ExportExpenseRow {
@@ -103,7 +104,7 @@ export const getMonthlyReport: RequestHandler = asyncHandler(async (request, res
       })),
   ];
   const utilization = budget
-    ? calculateBudgetUtilization(currentData.totalPaise, budget)
+    ? await calculateBudgetUtilization(familyId, currentData.totalPaise, currentData.byMember, budget)
     : null;
   const insights = buildInsights(
     currentData.totalPaise,
@@ -252,7 +253,9 @@ async function getMonthlyReportData(
     highestExpense: data.highestExpense,
     byCategory: data.byCategory,
     byMember: data.byMember,
-    budgetUtilization: budget ? calculateBudgetUtilization(data.totalPaise, budget) : null,
+    budgetUtilization: budget
+      ? await calculateBudgetUtilization(familyId, data.totalPaise, data.byMember, budget)
+      : null,
     comparison: {
       previousTotalPaise: previousData.totalPaise,
       percentChange: getPercentChange(data.totalPaise, previousData.totalPaise),
@@ -270,7 +273,6 @@ async function getCsvRows(
       $match: {
         familyId,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
         expenseDate: { $gte: start, $lt: end },
       },
     },
@@ -318,20 +320,53 @@ async function getCsvRows(
   ]);
 }
 
-function calculateBudgetUtilization(totalPaise: number, budget: BudgetRecord) {
+async function calculateBudgetUtilization(
+  familyId: Types.ObjectId,
+  totalPaise: number,
+  spentByMember: { userId: string; name: string; avatar: string | null; totalPaise: number }[],
+  budget: BudgetRecord,
+) {
   const percent = budget.totalBudgetPaise > 0
     ? (totalPaise / budget.totalBudgetPaise) * 100
     : totalPaise > 0 ? 101 : 0;
+  const activeMemberships = await FamilyMemberModel.find({ familyId, status: 'active' })
+    .select('userId')
+    .lean<{ userId: Types.ObjectId }[]>();
+  const memberIds = activeMemberships.map(({ userId }) => userId);
+  const users = await UserModel.find({ _id: { $in: memberIds }, isActive: true })
+    .select('_id displayName profileImage')
+    .lean<{ _id: Types.ObjectId; displayName: string; profileImage?: string | null }[]>();
+  const userMap = new Map(users.map((member) => [member._id.toString(), member]));
+  const spendMap = new Map(spentByMember.map((member) => [member.userId, member]));
+  const limitMap = new Map(
+    (budget.memberLimits ?? []).map((limit) => [limit.userId.toString(), limit.limitPaise]),
+  );
+  const memberUsage = activeMemberships.map(({ userId: memberId }) => {
+      const userId = memberId.toString();
+      const member = spendMap.get(userId);
+      const spentPaise = member?.totalPaise ?? 0;
+      const user = userMap.get(userId);
+      const configuredLimit = limitMap.get(userId);
+      const limitPaise = configuredLimit && configuredLimit > 0 ? configuredLimit : null;
+      const memberPercent = limitPaise ? (spentPaise / limitPaise) * 100 : 0;
+      return {
+        userId,
+        name: member?.name || user?.displayName || '',
+        avatar: member?.avatar ?? user?.profileImage ?? null,
+        limitPaise,
+        spentPaise,
+        remainingPaise: limitPaise === null ? null : limitPaise - spentPaise,
+        percentUsed: Math.round(memberPercent * 10) / 10,
+        status: memberPercent > 100 ? 'exceeded' : memberPercent >= 80 ? 'warning' : 'ok',
+      };
+    });
   return {
     totalBudgetPaise: budget.totalBudgetPaise,
     spentPaise: totalPaise,
     remainingPaise: budget.totalBudgetPaise - totalPaise,
     percentUsed: Math.round(percent * 10) / 10,
     status: percent > 100 ? 'exceeded' : percent >= 80 ? 'warning' : 'ok',
-    categoryLimits: budget.categoryLimits.map((limit) => ({
-      categoryId: limit.categoryId.toString(),
-      limitPaise: limit.limitPaise,
-    })),
+    memberUsage,
   };
 }
 
@@ -339,7 +374,7 @@ function buildInsights(
   totalPaise: number,
   categories: { name: string; totalPaise: number }[],
   changes: CategoryChange[],
-  budget: ReturnType<typeof calculateBudgetUtilization> | null,
+  budget: Awaited<ReturnType<typeof calculateBudgetUtilization>> | null,
 ): ReportInsight[] {
   if (totalPaise === 0) return [{ key: 'noData', params: {} }];
   const insights: ReportInsight[] = [];

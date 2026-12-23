@@ -64,31 +64,13 @@ jest.mock('../models/User.model', () => ({
   UserModel: { findOne: jest.fn(), find: jest.fn(), create: jest.fn(), collection: { name: 'users' } },
 }));
 jest.mock('../models/FamilyMember.model', () => ({
-  FamilyMemberModel: { findOne: jest.fn() },
+  FamilyMemberModel: { findOne: jest.fn(), find: jest.fn(), countDocuments: jest.fn() },
 }));
 jest.mock('../models/Family.model', () => ({
   FamilyModel: { findOne: jest.fn(), collection: { name: 'families' } },
 }));
 jest.mock('../models/Budget.model', () => ({
   BudgetModel: { findOne: jest.fn(), findOneAndUpdate: jest.fn() },
-}));
-jest.mock('../models/Allowance.model', () => ({
-  AllowanceModel: {
-    find: jest.fn(),
-    findOne: jest.fn(),
-    findOneAndUpdate: jest.fn(),
-    updateOne: jest.fn(),
-    create: jest.fn(),
-    deleteOne: jest.fn(),
-  },
-}));
-jest.mock('../models/AllowanceTopUp.model', () => ({
-  AllowanceTopUpModel: {
-    aggregate: jest.fn(),
-    find: jest.fn(),
-    create: jest.fn(),
-    deleteOne: jest.fn(),
-  },
 }));
 jest.mock('../models/Expense.model', () => ({
   ExpenseModel: {
@@ -122,9 +104,6 @@ import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { FamilyModel } from '../models/Family.model';
 import { UserModel } from '../models/User.model';
 import { escapeCsvCell } from '../controllers/reports.controller';
-import { AllowanceModel } from '../models/Allowance.model';
-import { AllowanceTopUpModel } from '../models/AllowanceTopUp.model';
-import { getAllowanceSummary } from '../services/allowance.service';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
 
@@ -159,11 +138,14 @@ function queryResult<T>(value: T) {
   return query;
 }
 
-function monthlyFacet(totalPaise = 0) {
+function monthlyFacet(
+  totalPaise = 0,
+  paidBy: { _id: Types.ObjectId; totalPaise: number; count: number }[] = [],
+) {
   return {
     totals: totalPaise > 0 ? [{ totalPaise, transactionCount: 1 }] : [],
     categories: [],
-    paidBy: [],
+    paidBy,
     addedBy: [],
     daily: [],
     highestExpense: [],
@@ -177,7 +159,7 @@ function budgetRecord(totalBudgetPaise = 10000) {
     month: 12,
     year: 2026,
     totalBudgetPaise,
-    categoryLimits: [],
+    memberLimits: [],
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
     updatedAt: new Date('2026-12-01T00:00:00.000Z'),
   };
@@ -196,6 +178,8 @@ beforeEach(() => {
   });
   mocked(UserModel.find).mockReturnValue(queryResult([]));
   mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: familyRole });
+  mocked(FamilyMemberModel.find).mockReturnValue(queryResult([]));
+  mocked(FamilyMemberModel.countDocuments).mockResolvedValue(0);
   mocked(FamilyModel.findOne).mockReturnValue(
     queryResult({ _id: familyA, name: 'Family A', isDeleted: false }),
   );
@@ -207,12 +191,6 @@ beforeEach(() => {
   mocked(ExpenseCategoryModel.find).mockResolvedValue([]);
   mocked(ExpenseCategoryModel.countDocuments).mockResolvedValue(0);
   mocked(AuditLogModel.create).mockResolvedValue([]);
-  mocked(AllowanceModel.find).mockReturnValue(queryResult([]));
-  mocked(AllowanceModel.findOne).mockReturnValue(queryResult(null));
-  mocked(AllowanceModel.create).mockResolvedValue([]);
-  mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([]);
-  mocked(AllowanceTopUpModel.find).mockReturnValue(queryResult([]));
-  mocked(AllowanceTopUpModel.create).mockResolvedValue([]);
 });
 
 describe('budgets API', () => {
@@ -228,13 +206,12 @@ describe('budgets API', () => {
       year: 2026,
     });
     const pipeline = mocked(ExpenseModel.aggregate).mock.calls[0][0] as {
-      0: { $match: { familyId: string; isDeleted: boolean; isAllowanceExpense: unknown } };
+      0: { $match: { familyId: string; isDeleted: boolean } };
     };
     expect(pipeline[0].$match).toEqual(
       expect.objectContaining({
         familyId: familyA,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
       }),
     );
   });
@@ -243,7 +220,7 @@ describe('budgets API', () => {
     const response = await auth(
       request(app)
         .put('/api/v1/budgets')
-        .send({ month: 12, year: 2026, totalBudgetPaise: 10000, categoryLimits: [] }),
+        .send({ month: 12, year: 2026, totalBudgetPaise: 10000, memberLimits: [] }),
     );
 
     expect(response.status).toBe(403);
@@ -259,14 +236,14 @@ describe('budgets API', () => {
     const response = await auth(
       request(app)
         .put('/api/v1/budgets')
-        .send({ month: 12, year: 2026, totalBudgetPaise: 10000, categoryLimits: [] }),
+        .send({ month: 12, year: 2026, totalBudgetPaise: 10000, memberLimits: [] }),
     );
 
     expect(response.status).toBe(200);
     expect(BudgetModel.findOneAndUpdate).toHaveBeenCalledWith(
       { familyId: familyA, month: 12, year: 2026 },
       expect.objectContaining({
-        $set: { totalBudgetPaise: 10000, categoryLimits: [] },
+        $set: { totalBudgetPaise: 10000, memberLimits: [] },
       }),
       { new: true, upsert: true, runValidators: true },
     );
@@ -309,6 +286,99 @@ describe('budgets API', () => {
     expect(response.body.data.status).toBe(expectedStatus);
     expect(response.body.data.remainingPaise).toBe(10000 - spentPaise);
   });
+
+  it.each([
+    [7900, 'ok'],
+    [8000, 'warning'],
+    [10000, 'warning'],
+    [10100, 'exceeded'],
+  ])('computes a member limit at %i paise', async (spentPaise, expectedStatus) => {
+    const memberId = new Types.ObjectId(userA);
+    mocked(BudgetModel.findOne).mockReturnValue(
+      queryResult({
+        ...budgetRecord(),
+        memberLimits: [{ userId: memberId, limitPaise: 10000 }],
+      }),
+    );
+    mocked(FamilyMemberModel.find).mockReturnValue(queryResult([{ userId: memberId }]));
+    mocked(UserModel.find).mockReturnValue(
+      queryResult([{ _id: memberId, displayName: 'Member A', profileImage: null }]),
+    );
+    mocked(ExpenseModel.aggregate).mockResolvedValue([
+      monthlyFacet(spentPaise, [{ _id: memberId, totalPaise: spentPaise, count: 1 }]),
+    ]);
+
+    const response = await auth(request(app).get('/api/v1/budgets?month=12&year=2026'));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.memberUsage).toEqual([
+      expect.objectContaining({
+        userId: userA,
+        limitPaise: 10000,
+        spentPaise,
+        remainingPaise: 10000 - spentPaise,
+        percentUsed: spentPaise / 100,
+        status: expectedStatus,
+      }),
+    ]);
+  });
+
+  it('rejects member limits for users outside the authenticated family', async () => {
+    familyRole = 'admin';
+    mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: 'admin' });
+    const response = await auth(request(app).put('/api/v1/budgets').send({
+      month: 12,
+      year: 2026,
+      totalBudgetPaise: 10000,
+      memberLimits: [{ userId: '64b000000000000000000099', limitPaise: 5000 }],
+    }));
+
+    expect(response.status).toBe(400);
+    expect(FamilyMemberModel.countDocuments).toHaveBeenCalledWith({
+      userId: { $in: [expect.anything()] },
+      familyId: familyA,
+      status: 'active',
+    });
+    expect(BudgetModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('copies only limits for active family members', async () => {
+    familyRole = 'admin';
+    mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: 'admin' });
+    const activeId = new Types.ObjectId(userA);
+    const inactiveId = new Types.ObjectId('64b000000000000000000099');
+    const source = {
+      ...budgetRecord(),
+      memberLimits: [
+        { userId: activeId, limitPaise: 5000 },
+        { userId: inactiveId, limitPaise: 7000 },
+      ],
+    };
+    mocked(BudgetModel.findOne)
+      .mockReturnValueOnce(queryResult(source))
+      .mockReturnValueOnce(queryResult(null));
+    mocked(FamilyMemberModel.find).mockReturnValue(queryResult([{ userId: activeId }]));
+    mocked(BudgetModel.findOneAndUpdate).mockReturnValue(
+      queryResult({ ...budgetRecord(), memberLimits: [{ userId: activeId, limitPaise: 5000 }] }),
+    );
+
+    const response = await auth(request(app).post('/api/v1/budgets/copy-previous').send({
+      month: 1,
+      year: 2027,
+    }));
+
+    expect(response.status).toBe(200);
+    expect(BudgetModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { familyId: familyA, month: 1, year: 2027 },
+      {
+        $set: {
+          totalBudgetPaise: 10000,
+          memberLimits: [{ userId: activeId, limitPaise: 5000 }],
+        },
+      },
+      { new: true, upsert: true, runValidators: true },
+    );
+  });
 });
 
 describe('reports API', () => {
@@ -327,12 +397,11 @@ describe('reports API', () => {
     expect(response.body.data.dailyTotals[0]).toEqual({ date: '2026-01-01', totalPaise: 0 });
     const firstMatch = mocked(ExpenseModel.aggregate).mock.calls[0][0][0].$match;
     expect(firstMatch.familyId).toBe(familyA);
-    expect(firstMatch.isAllowanceExpense).toEqual({ $ne: true });
     expect(firstMatch.expenseDate.$gte).toEqual(new Date('2025-12-31T18:30:00.000Z'));
     expect(firstMatch.expenseDate.$lt).toEqual(new Date('2026-01-31T18:30:00.000Z'));
   });
 
-  it('excludes allowance expenses from CSV exports', async () => {
+  it('exports all non-deleted family expenses', async () => {
     mocked(ExpenseModel.aggregate).mockResolvedValue([]);
 
     const response = await auth(
@@ -345,230 +414,8 @@ describe('reports API', () => {
       expect.objectContaining({
         familyId: familyA,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
       }),
     );
-  });
-
-  describe('allowances API', () => {
-    const memberId = new Types.ObjectId();
-    const allowanceId = new Types.ObjectId();
-    const allowanceRecord = {
-      _id: allowanceId,
-      familyId: new Types.ObjectId(familyA),
-      memberUserId: memberId,
-      name: 'Pocket money',
-      startDate: new Date('2026-12-01T00:00:00.000Z'),
-      isActive: true,
-      createdBy: new Types.ObjectId(userA),
-      isDeleted: false,
-      createdAt: new Date('2026-12-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-12-01T00:00:00.000Z'),
-    };
-
-    it('lets members list only their own family allowances', async () => {
-      mocked(AllowanceModel.find).mockReturnValue(queryResult([allowanceRecord]));
-      mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([]);
-      mocked(ExpenseModel.aggregate).mockResolvedValue([]);
-      mocked(UserModel.find).mockReturnValue(
-        queryResult([{ _id: memberId, displayName: 'Member', profileImage: null }]),
-      );
-      const response = await auth(request(app).get('/api/v1/allowances'));
-
-      expect(response.status).toBe(200);
-      const filter = mocked(AllowanceModel.find).mock.calls[0][0] as {
-        familyId: Types.ObjectId;
-        memberUserId: Types.ObjectId;
-      };
-      expect(filter.familyId.toString()).toBe(familyA);
-      expect(filter.memberUserId.toString()).toBe(userA);
-      expect(response.body.data.allowances).toHaveLength(1);
-    });
-
-    it('returns the stable allowance list and detail response shapes for admins', async () => {
-      familyRole = 'admin';
-      mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: 'admin' });
-      mocked(AllowanceModel.findOne).mockReturnValue(queryResult(allowanceRecord));
-      mocked(AllowanceTopUpModel.find).mockReturnValue(queryResult([]));
-      mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([]);
-      mocked(ExpenseModel.aggregate).mockResolvedValue([]);
-      mocked(ExpenseModel.find).mockReturnValue(queryResult([]));
-      mocked(ExpenseModel.countDocuments).mockResolvedValue(0);
-      mocked(UserModel.find).mockReturnValue(queryResult([]));
-
-      const list = await auth(request(app).get('/api/v1/allowances'));
-      const detail = await auth(request(app).get(`/api/v1/allowances/${allowanceId.toString()}`));
-
-      expect(list.status).toBe(200);
-      expect(list.body.data).toEqual({ allowances: [] });
-      expect(detail.status).toBe(200);
-      expect(detail.body.data).toEqual(
-        expect.objectContaining({
-          allowance: expect.objectContaining({
-            id: allowanceId.toString(),
-            member: { id: memberId.toString(), name: '', profileImage: null },
-            name: 'Pocket money',
-            totalGivenPaise: 0,
-            spentPaise: 0,
-            remainingPaise: 0,
-            percentUsed: 0,
-            overPaise: 0,
-            status: 'ok',
-            isLow: false,
-          }),
-          byCategory: [],
-          expenses: [],
-          pagination: {
-            page: 1,
-            limit: 20,
-            total: 0,
-            totalPages: 0,
-            hasNextPage: false,
-            hasPreviousPage: false,
-          },
-          topUps: [],
-        }),
-      );
-    });
-
-    it('creates an allowance with its initial top-up and returns the computed allowance', async () => {
-      familyRole = 'admin';
-      mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: 'admin' });
-      mocked(AllowanceModel.create).mockResolvedValue([allowanceRecord]);
-      mocked(AllowanceTopUpModel.create).mockResolvedValue({
-        _id: new Types.ObjectId(),
-        amountPaise: 2500,
-        createdAt: new Date('2026-12-02T00:00:00.000Z'),
-      });
-      mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([
-        { _id: allowanceId, totalPaise: 5000 },
-      ]);
-      mocked(ExpenseModel.aggregate).mockResolvedValue([]);
-      mocked(UserModel.find).mockReturnValue(
-        queryResult([{ _id: memberId, displayName: 'Member', profileImage: null }]),
-      );
-
-      const response = await auth(request(app).post('/api/v1/allowances').send({
-        memberUserId: memberId.toString(),
-        name: 'Pocket money',
-        amountPaise: 5000,
-        startDate: '2026-12-01',
-        note: 'Initial allowance',
-      }));
-
-      expect(response.status).toBe(201);
-      expect(response.body.data.allowance).toMatchObject({
-        id: allowanceId.toString(),
-        member: { id: memberId.toString(), name: 'Member' },
-        totalGivenPaise: 5000,
-        spentPaise: 0,
-        remainingPaise: 5000,
-        status: 'ok',
-      });
-      expect(AllowanceTopUpModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({ amountPaise: 5000, note: 'Initial allowance' }),
-      );
-      expect(AuditLogModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'allowance_created', entityType: 'Allowance' }),
-      );
-    });
-
-    it('adds top-ups and returns the allowance response envelope', async () => {
-      familyRole = 'admin';
-      mocked(FamilyMemberModel.findOne).mockResolvedValue({ familyId: familyA, role: 'admin' });
-      mocked(AllowanceModel.findOne).mockReturnValue(queryResult(allowanceRecord));
-      mocked(AllowanceTopUpModel.create).mockResolvedValue({
-        _id: new Types.ObjectId(),
-        amountPaise: 2500,
-        createdAt: new Date('2026-12-02T00:00:00.000Z'),
-      });
-      mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([{ _id: allowanceId, totalPaise: 2500 }]);
-      mocked(ExpenseModel.aggregate).mockResolvedValue([]);
-      mocked(UserModel.find).mockReturnValue(queryResult([]));
-
-      const response = await auth(
-        request(app).post(`/api/v1/allowances/${allowanceId.toString()}/top-ups`).send({
-          amountPaise: 2500,
-        }),
-      );
-
-      expect(response.status).toBe(200);
-      expect(Object.keys(response.body.data)).toEqual(['topUp', 'allowance']);
-      expect(response.body.data.topUp.amountPaise).toBe(2500);
-      expect(AuditLogModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'allowance_topped_up' }),
-      );
-    });
-
-    it('permits overspend and reports negative remaining and overage paise', async () => {
-      mocked(AllowanceTopUpModel.aggregate).mockResolvedValue([{ _id: allowanceId, totalPaise: 1000 }]);
-      mocked(ExpenseModel.aggregate).mockResolvedValue([{ _id: allowanceId, totalPaise: 1300 }]);
-      mocked(UserModel.find).mockReturnValue(
-        queryResult([{ _id: memberId, displayName: 'Member', profileImage: null }]),
-      );
-
-      const summary = await getAllowanceSummary(allowanceRecord.familyId, allowanceRecord);
-
-      expect(summary).toMatchObject({
-        totalGivenPaise: 1000,
-        spentPaise: 1300,
-        remainingPaise: -300,
-        percentUsed: 130,
-        overPaise: 300,
-        status: 'over',
-        isLow: true,
-      });
-    });
-
-    it('marks exactly 20% remaining as low, but not one paise above the threshold', async () => {
-      mocked(UserModel.find).mockReturnValue(
-        queryResult([{ _id: memberId, displayName: 'Member', profileImage: null }]),
-      );
-      mocked(AllowanceTopUpModel.aggregate)
-        .mockResolvedValueOnce([{ _id: allowanceId, totalPaise: 5000 }])
-        .mockResolvedValueOnce([{ _id: allowanceId, totalPaise: 5000 }])
-      mocked(ExpenseModel.aggregate)
-        .mockResolvedValueOnce([{ _id: allowanceId, totalPaise: 4000 }])
-        .mockResolvedValueOnce([{ _id: allowanceId, totalPaise: 3999 }]);
-
-      const exact = await getAllowanceSummary(allowanceRecord.familyId, allowanceRecord);
-      const onePaiseAbove = await getAllowanceSummary(allowanceRecord.familyId, allowanceRecord);
-
-      expect(exact).toMatchObject({ remainingPaise: 1000, status: 'low', isLow: true });
-      expect(onePaiseAbove).toMatchObject({ remainingPaise: 1001, status: 'ok', isLow: false });
-    });
-
-    it('returns 404 for another member allowance and 403 for member writes', async () => {
-      mocked(AllowanceModel.findOne).mockReturnValue(queryResult({
-        ...allowanceRecord,
-        memberUserId: new Types.ObjectId('64b000000000000000000099'),
-      }));
-      const detail = await auth(request(app).get(`/api/v1/allowances/${allowanceId.toString()}`));
-      expect(detail.status).toBe(404);
-      const write = await auth(request(app).post('/api/v1/allowances').send({
-        memberUserId: userA,
-        name: 'Pocket money',
-        amountPaise: 100,
-        startDate: '2026-12-01',
-      }));
-      expect(write.status).toBe(403);
-    });
-
-    it('scopes allowance detail lookup to the authenticated family', async () => {
-      mocked(AllowanceModel.findOne).mockReturnValue(queryResult(null));
-      const response = await auth(
-        request(app).get(`/api/v1/allowances/${allowanceId.toString()}`),
-      );
-
-      expect(response.status).toBe(404);
-      expect(AllowanceModel.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          _id: allowanceId.toString(),
-          familyId: familyA,
-          isDeleted: false,
-        }),
-      );
-    });
   });
 
   it('fills all months and preserves exact yearly totals', async () => {
@@ -590,8 +437,6 @@ describe('reports API', () => {
       transactionCount: 2,
     });
     expect(response.body.data.months[1].totalPaise).toBe(0);
-    const match = mocked(ExpenseModel.aggregate).mock.calls[0][0][0].$match;
-    expect(match.isAllowanceExpense).toEqual({ $ne: true });
   });
 
   it('escapes CSV cells and prefixes formula-like values', () => {

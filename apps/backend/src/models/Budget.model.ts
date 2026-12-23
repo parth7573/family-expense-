@@ -1,8 +1,8 @@
 import { Schema, model } from 'mongoose';
 
-const categoryLimitSchema = new Schema(
+const memberLimitSchema = new Schema(
   {
-    categoryId: { type: Schema.Types.ObjectId, ref: 'ExpenseCategory', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     limitPaise: {
       type: Number,
       required: true,
@@ -24,7 +24,7 @@ const budgetSchema = new Schema(
       min: 0,
       validate: { validator: Number.isSafeInteger, message: 'Budget must be an integer in paise.' },
     },
-    categoryLimits: { type: [categoryLimitSchema], default: [] },
+    memberLimits: { type: [memberLimitSchema], default: [] },
   },
   { timestamps: true },
 );

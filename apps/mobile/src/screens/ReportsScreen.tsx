@@ -514,6 +514,33 @@ function MonthlyReportSections({
             <Text style={styles.mutedText}>
               {translate('budget.remaining')}: {formatPaise(budget.remainingPaise, locale)}
             </Text>
+            {budget.memberUsage.length ? (
+              <View style={styles.memberBudgetList}>
+                <Text style={styles.memberBudgetHeading}>{translate('budget.memberLimits')}</Text>
+                {budget.memberUsage.map((member) => (
+                  <View key={member.userId} style={styles.memberBudgetRow}>
+                    <Avatar name={member.name} imageUri={member.avatar} size="sm" />
+                    <View style={styles.memberBudgetCopy}>
+                      <View style={styles.rowSpread}>
+                        <Text style={styles.memberBudgetName} numberOfLines={1}>{member.name}</Text>
+                        <Text style={styles.mutedText} numberOfLines={1}>
+                          {formatPaise(member.spentPaise, locale)}
+                          {member.limitPaise !== null
+                            ? ` / ${formatPaise(member.limitPaise, locale)}`
+                            : ` · ${translate('budget.noLimit')}`}
+                        </Text>
+                      </View>
+                      {member.limitPaise !== null && member.limitPaise > 0 ? (
+                        <ProgressBar
+                          progress={Math.min(member.percentUsed / 100, 1)}
+                          color={getStatusColor(member.status)}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </AppCard>
         </Pressable>
       ) : (
@@ -1037,6 +1064,11 @@ const styles = StyleSheet.create({
   tooltipValue: { color: appColors.surface, fontSize: typography.body, fontWeight: '700' },
   chartLabel: { color: appColors.secondaryText, fontSize: typography.caption },
   rowSpread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  memberBudgetList: { gap: spacing.sm, paddingTop: spacing.sm },
+  memberBudgetHeading: { color: appColors.text, fontSize: typography.caption, fontWeight: '700' },
+  memberBudgetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  memberBudgetCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  memberBudgetName: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.caption, fontWeight: '600' },
   budgetPercent: { fontSize: typography.caption, fontWeight: '700' },
   categoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowCopy: { flex: 1, minWidth: 0, gap: spacing.sm },

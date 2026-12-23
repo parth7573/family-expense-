@@ -63,7 +63,6 @@ export interface ExpensePerson {
 export interface Expense {
   id: string;
   familyId: string;
-  allowanceId?: string | null;
   createdBy: ExpensePerson;
   paidBy: ExpensePerson;
   title: string;
@@ -136,69 +135,6 @@ export interface ExpensePagination {
 export interface ExpenseListResponse {
   expenses: Expense[];
   pagination: ExpensePagination;
-}
-
-export type AllowanceStatus = 'ok' | 'low' | 'over';
-
-export interface Allowance {
-  id: string;
-  familyId: string;
-  memberUserId: string;
-  member: ExpensePerson;
-  name: string;
-  startDate: string;
-  endDate: string | null;
-  isActive: boolean;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  totalGivenPaise: number;
-  spentPaise: number;
-  remainingPaise: number;
-  percentUsed: number;
-  overPaise: number;
-  status: AllowanceStatus;
-  isLow: boolean;
-}
-
-export interface AllowanceAlert {
-  allowanceId: string;
-  name: string;
-  member: ExpensePerson;
-  remainingPaise: number;
-  totalGivenPaise: number;
-  spentPaise: number;
-  percentUsed: number;
-  overPaise: number;
-  status: AllowanceStatus;
-  isLow: boolean;
-}
-
-export interface AllowanceTopUp {
-  id: string;
-  amountPaise: number;
-  note: string | null;
-  createdBy: ExpensePerson;
-  createdAt: string;
-}
-
-export interface AllowanceCategorySpend {
-  categoryId: string;
-  name: string;
-  translationKey: string | null;
-  icon: CategoryIconKey;
-  color: CategoryColorKey;
-  totalPaise: number;
-  count: number;
-  percent: number;
-}
-
-export interface AllowanceDetailResponse {
-  allowance: Allowance;
-  byCategory: AllowanceCategorySpend[];
-  expenses: Expense[];
-  pagination: ExpensePagination;
-  topUps: AllowanceTopUp[];
 }
 
 export interface DashboardCategoryTotal {
@@ -277,7 +213,6 @@ export interface DashboardHomeExtras {
   streakDays: number;
   upcomingDocuments: UpcomingDashboardDocument[];
   safeToSpendPaise: number | null;
-  allowanceAlerts: AllowanceAlert[];
 }
 
 export interface MonthlyTrendPoint {
@@ -288,8 +223,8 @@ export interface MonthlyTrendPoint {
 
 export type BudgetStatus = 'ok' | 'warning' | 'exceeded';
 
-export interface BudgetCategoryLimit {
-  categoryId: string;
+export interface BudgetMemberLimit {
+  userId: string;
   limitPaise: number;
 }
 
@@ -298,20 +233,18 @@ export interface FamilyBudget {
   month: number;
   year: number;
   totalBudgetPaise: number;
-  categoryLimits: BudgetCategoryLimit[];
+  memberLimits: BudgetMemberLimit[];
   createdAt: string | null;
   updatedAt: string | null;
 }
 
-export interface BudgetCategoryUsage {
-  categoryId: string;
+export interface BudgetMemberUsage {
+  userId: string;
   name: string;
-  translationKey: string | null;
-  icon: CategoryIconKey;
-  color: CategoryColorKey;
-  limitPaise: number;
+  avatar: string | null;
+  limitPaise: number | null;
   spentPaise: number;
-  remainingPaise: number;
+  remainingPaise: number | null;
   percentUsed: number;
   status: BudgetStatus;
 }
@@ -324,7 +257,7 @@ export interface BudgetSummary {
   remainingPaise: number | null;
   percentUsed: number | null;
   status: BudgetStatus | null;
-  categoryUsage: BudgetCategoryUsage[];
+  memberUsage: BudgetMemberUsage[];
   suggestedFrom: FamilyBudget | null;
 }
 
@@ -395,7 +328,7 @@ export interface BudgetUtilization {
   remainingPaise: number;
   percentUsed: number;
   status: BudgetStatus;
-  categoryLimits: BudgetCategoryLimit[];
+  memberUsage: BudgetMemberUsage[];
 }
 
 export interface MonthlyReport {
@@ -445,7 +378,6 @@ export interface CreateExpenseInput {
   amountPaise: number;
   categoryId: string;
   paidBy?: string;
-  allowanceId?: string | null;
   paymentMethod: PaymentMethod;
   expenseDate: string;
   description?: string;

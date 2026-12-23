@@ -30,10 +30,6 @@ jest.mock('../models/Expense.model', () => ({
   },
 }));
 
-jest.mock('../models/Allowance.model', () => ({
-  AllowanceModel: { findOne: jest.fn() },
-}));
-
 jest.mock('../models/ExpenseCategory.model', () => ({
   ExpenseCategoryModel: {
     find: jest.fn(),
@@ -116,9 +112,6 @@ const { FamilyMemberModel } = jest.requireMock('../models/FamilyMember.model') a
 const { ExpenseModel } = jest.requireMock('../models/Expense.model') as {
   ExpenseModel: Record<string, jest.Mock>;
 };
-const { AllowanceModel: mockedAllowanceModel } = jest.requireMock('../models/Allowance.model') as {
-  AllowanceModel: Record<string, jest.Mock>;
-};
 const { ExpenseCategoryModel } = jest.requireMock('../models/ExpenseCategory.model') as {
   ExpenseCategoryModel: Record<string, jest.Mock>;
 };
@@ -166,7 +159,6 @@ function listQuery(result: unknown[]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockedAllowanceModel.findOne.mockReset();
   firebaseAdminAuth.verifyIdToken.mockResolvedValue({
     uid: userA.firebaseUid,
     email: userA.email,
@@ -278,7 +270,6 @@ describe('Phase 3 category and expense endpoints', () => {
     expect(ExpenseModel.find).toHaveBeenCalledWith({
       familyId: familyA._id,
       isDeleted: false,
-      isAllowanceExpense: { $ne: true },
     });
   });
 
@@ -319,7 +310,6 @@ describe('Phase 3 category and expense endpoints', () => {
       expect.objectContaining({
         familyId: familyA._id,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
         title: { $regex: 'milk\\.\\*', $options: 'i' },
         paidBy: userA._id,
         categoryId: categoryA._id,
@@ -421,97 +411,4 @@ describe('Phase 3 category and expense endpoints', () => {
     );
   });
 
-  it('records allowance purchases against the payer’s active family allowance', async () => {
-    const allowanceQuery = Promise.resolve({
-      memberUserId: userA._id,
-      startDate: new Date('2026-01-01T00:00:00+05:30'),
-    }) as Promise<{
-      memberUserId: string;
-      startDate: Date;
-    }> & { select: jest.Mock };
-    allowanceQuery.select = jest.fn(() => allowanceQuery);
-    mockedAllowanceModel.findOne.mockReturnValue(allowanceQuery);
-    ExpenseModel.create.mockResolvedValue([{ ...expenseA, isAllowanceExpense: true }]);
-
-    const response = await authRequest('post', '/api/v1/expenses').send({
-      amountPaise: 12500,
-      categoryId: categoryA._id,
-      paymentMethod: 'upi',
-      expenseDate: '2026-02-01T12:00:00.000Z',
-      allowanceId: 'dddddddddddddddddddddddd',
-    });
-
-    expect(response.status).toBe(201);
-    expect(ExpenseModel.create).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          allowanceId: 'dddddddddddddddddddddddd',
-          isAllowanceExpense: true,
-        }),
-      ],
-      {},
-    );
-    expect(response.body.data.expense.isAllowanceExpense).toBe(true);
-  });
-
-  it('does not allow a member to use another member’s allowance', async () => {
-    const allowanceQuery = Promise.resolve({
-      memberUserId: 'bbbbbbbbbbbbbbbbbbbbbbbb',
-      startDate: new Date('2026-01-01T00:00:00+05:30'),
-    }) as Promise<{ memberUserId: string; startDate: Date }> & { select: jest.Mock };
-    allowanceQuery.select = jest.fn(() => allowanceQuery);
-    mockedAllowanceModel.findOne.mockReturnValue(allowanceQuery);
-
-    const response = await authRequest('post', '/api/v1/expenses').send({
-      amountPaise: 12500,
-      categoryId: categoryA._id,
-      paymentMethod: 'upi',
-      expenseDate: '2026-02-01T12:00:00.000Z',
-      allowanceId: 'dddddddddddddddddddddddd',
-    });
-
-    expect(response.status).toBe(403);
-    expect(ExpenseModel.create).not.toHaveBeenCalled();
-  });
-
-  it('does not let an admin spend from another member’s allowance', async () => {
-    FamilyMemberModel.findOne.mockResolvedValue({ ...membershipA, role: 'admin' });
-    const allowanceQuery = Promise.resolve({
-      memberUserId: 'bbbbbbbbbbbbbbbbbbbbbbbb',
-      startDate: new Date('2026-01-01T00:00:00+05:30'),
-    }) as Promise<{ memberUserId: string; startDate: Date }> & { select: jest.Mock };
-    allowanceQuery.select = jest.fn(() => allowanceQuery);
-    mockedAllowanceModel.findOne.mockReturnValue(allowanceQuery);
-
-    const response = await authRequest('post', '/api/v1/expenses').send({
-      amountPaise: 12500,
-      categoryId: categoryA._id,
-      paymentMethod: 'upi',
-      expenseDate: '2026-02-01T12:00:00.000Z',
-      allowanceId: 'dddddddddddddddddddddddd',
-    });
-
-    expect(response.status).toBe(403);
-    expect(ExpenseModel.create).not.toHaveBeenCalled();
-  });
-
-  it('hides another member’s allowance expense from the expense detail route', async () => {
-    ExpenseModel.findOne.mockReturnValue(
-      readQuery({
-        ...expenseA,
-        paidBy: 'bbbbbbbbbbbbbbbbbbbbbbbb',
-        allowanceId: 'dddddddddddddddddddddddd',
-        isAllowanceExpense: true,
-      }),
-    );
-
-    const response = await authRequest('get', `/api/v1/expenses/${expenseA._id}`);
-
-    expect(response.status).toBe(404);
-    expect(ExpenseModel.findOne).toHaveBeenCalledWith({
-      _id: expenseA._id,
-      familyId: familyA._id,
-      isDeleted: false,
-    });
-  });
 });

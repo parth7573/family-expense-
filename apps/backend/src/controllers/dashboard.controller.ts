@@ -5,7 +5,6 @@ import { ExpenseModel } from '../models/Expense.model';
 import { BudgetModel } from '../models/Budget.model';
 import { FamilyDocumentModel } from '../models/FamilyDocument.model';
 import { UserModel } from '../models/User.model';
-import { getAllowanceAlerts } from '../services/allowance.service';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
@@ -108,7 +107,6 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
   const monthMatch = {
     familyId,
     isDeleted: false,
-    isAllowanceExpense: { $ne: true },
     expenseDate: { $gte: monthRange.start, $lt: monthRange.end },
   };
   const userCollection = UserModel.collection.name;
@@ -116,7 +114,7 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
 
   const [allTimeRows, todayRows, previousRows, monthRows, recent] = await Promise.all([
     ExpenseModel.aggregate<AggregatedTotal>([
-      { $match: { familyId, isDeleted: false, isAllowanceExpense: { $ne: true } } },
+      { $match: { familyId, isDeleted: false } },
       {
         $group: {
           _id: null,
@@ -130,7 +128,6 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
         $match: {
           familyId,
           isDeleted: false,
-          isAllowanceExpense: { $ne: true },
           expenseDate: { $gte: todayRange.start, $lt: todayRange.end },
         },
       },
@@ -141,7 +138,6 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
         $match: {
           familyId,
           isDeleted: false,
-          isAllowanceExpense: { $ne: true },
           expenseDate: { $gte: previousRange.start, $lt: previousRange.end },
         },
       },
@@ -262,7 +258,7 @@ export const getDashboardSummary: RequestHandler = asyncHandler(async (request, 
       },
     ]),
     ExpenseModel.aggregate<RecentExpenseAggregate>([
-      { $match: { familyId, isDeleted: false, isAllowanceExpense: { $ne: true } } },
+      { $match: { familyId, isDeleted: false } },
       { $sort: { expenseDate: -1, createdAt: -1 } },
       { $limit: 5 },
       {
@@ -359,13 +355,12 @@ export const getDashboardHomeExtras: RequestHandler = asyncHandler(async (reques
   const monthRange = getIstMonthRange(year, month);
   const upcomingEnd = new Date(todayRange.start.getTime() + 31 * DAY_IN_MILLISECONDS);
 
-  const [activityDays, upcomingDocuments, budgets, monthSpend, allowanceAlerts] = await Promise.all([
+  const [activityDays, upcomingDocuments, budgets, monthSpend] = await Promise.all([
     ExpenseModel.aggregate<ActivityDayAggregate>([
       {
         $match: {
           familyId,
           isDeleted: false,
-          isAllowanceExpense: { $ne: true },
           createdAt: { $lt: todayRange.end },
         },
       },
@@ -420,16 +415,11 @@ export const getDashboardHomeExtras: RequestHandler = asyncHandler(async (reques
         $match: {
           familyId,
           isDeleted: false,
-          isAllowanceExpense: { $ne: true },
           expenseDate: { $gte: monthRange.start, $lt: monthRange.end },
         },
       },
       { $group: { _id: null, totalPaise: { $sum: '$amountPaise' } } },
     ]),
-    getAllowanceAlerts(
-      familyId,
-      request.familyRole === 'admin' ? undefined : request.user?._id,
-    ),
   ]);
 
   const activity = summarizeFamilyActivity(activityDays, todayDate);
@@ -460,7 +450,6 @@ export const getDashboardHomeExtras: RequestHandler = asyncHandler(async (reques
         ),
       ),
     })),
-    allowanceAlerts,
     safeToSpendPaise:
       budget === undefined
         ? null
@@ -493,7 +482,6 @@ export const getMonthlyTrend: RequestHandler = asyncHandler(async (request, resp
       $match: {
         familyId,
         isDeleted: false,
-        isAllowanceExpense: { $ne: true },
         expenseDate: { $gte: start, $lt: end },
       },
     },

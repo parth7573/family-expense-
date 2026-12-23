@@ -8,7 +8,7 @@ export interface BudgetInput {
   month: number;
   year: number;
   totalBudgetPaise: number;
-  categoryLimits: { categoryId: string; limitPaise: number }[];
+  memberLimits: { userId: string; limitPaise: number }[];
 }
 
 export function subscribeToBudgetMutations(listener: () => void): () => void {

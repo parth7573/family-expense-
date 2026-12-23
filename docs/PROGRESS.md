@@ -7,12 +7,13 @@
 - UI foundation: theme, reusable UI kit, Profile and auth screens polished
 - Phase 3: Expense categories, family-scoped expense APIs, Add Expense, transactions, detail/edit/delete
 - Phase 4: Family-scoped dashboard summaries and monthly trend, Home dashboard, History filters and grouped totals
-- Budget category limits and inclusive IST report ranges with zero-filled chart periods
+- Member budget limits and inclusive IST report ranges with zero-filled chart periods
 
 ## Decisions
 
 - Auth: Firebase Email/Password (Google and Phone OTP later)
 - Money stored as integer paise, month grouping in IST, soft delete
+- Legacy expense documents may retain removed fields; queries treat all non-deleted family expenses as normal expenses and do not delete stored rows
 - Category display names for defaults are localized from keys; stored category names remain canonical
 - Languages: English, Hindi, Gujarati
 

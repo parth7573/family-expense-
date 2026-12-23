@@ -42,10 +42,6 @@ export type ProfileStackParamList = {
   DocumentForm: { documentId?: string } | undefined;
   DocumentDetail: { documentId: string };
   Budget: { month?: number; year?: number } | undefined;
-  Allowances: undefined;
-  AllowanceDetail: { allowanceId: string };
-  CreateAllowance: { allowanceId?: string } | undefined;
-  TopUpAllowance: { allowanceId: string };
 };
 
 export type RootStackParamList = {

@@ -8,17 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppCard,
   AppTextInput,
+  Avatar,
   CompactHero,
   EmptyState,
   HeroBody,
-  IconCircle,
   PrimaryButton,
   ScreenContainer,
   SectionTitle,
   SkeletonPlaceholder,
 } from '../components/ui';
 import { useBudget } from '../hooks/useBudget';
-import { useCategories } from '../hooks/useCategories';
 import { copyPreviousBudget, saveBudget } from '../services/api/budgets';
 import type { BudgetStatus } from '../services/api/types';
 import type { ProfileStackParamList } from '../navigation/types';
@@ -45,28 +44,22 @@ export function BudgetScreen({ navigation, route }: Props) {
   const month = route.params?.month ?? current.month;
   const year = route.params?.year ?? current.year;
   const { data, loading, error, refresh } = useBudget(month, year);
-  const { categories, loading: categoriesLoading } = useCategories();
   const [totalInput, setTotalInput] = useState('');
-  const [categoryInputs, setCategoryInputs] = useState<Record<string, string>>({});
+  const [memberInputs, setMemberInputs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const isAdmin = family?.role === 'admin';
   const locale = getLocale(i18n.language);
-  const activeCategories = useMemo(
-    () => categories.filter((category) => category.isActive),
-    [categories],
-  );
-
   useEffect(() => {
     if (!data?.budget) return;
     setTotalInput(formatRupeeInput(paiseToRupees(data.budget.totalBudgetPaise)));
-    setCategoryInputs(
+    setMemberInputs(
       Object.fromEntries(
-        data.budget.categoryLimits
+        data.budget.memberLimits
           .filter((limit) => limit.limitPaise > 0)
           .map((limit) => [
-            limit.categoryId,
+            limit.userId,
             formatRupeeInput(paiseToRupees(limit.limitPaise)),
           ]),
       ),
@@ -75,12 +68,13 @@ export function BudgetScreen({ navigation, route }: Props) {
 
   const limitsSetCount = useMemo(() => {
     if (!isAdmin) {
-      return data?.categoryUsage.filter((category) => category.limitPaise > 0).length ?? 0;
+      return data?.memberUsage.filter((member) => (member.limitPaise ?? 0) > 0).length ?? 0;
     }
-    return Object.values(categoryInputs).filter(
+    return Object.values(memberInputs).filter(
       (value) => (parseBudgetAmount(value) ?? 0) > 0,
     ).length;
-  }, [categoryInputs, data?.categoryUsage, isAdmin]);
+  }, [memberInputs, data?.memberUsage, isAdmin]);
+  const members = data?.memberUsage ?? [];
 
   const save = async () => {
     const totalBudgetPaise = parseBudgetAmount(totalInput);
@@ -88,8 +82,8 @@ export function BudgetScreen({ navigation, route }: Props) {
       setActionError(t('errors.budgetAmountInvalid'));
       return;
     }
-    const categoryLimits: { categoryId: string; limitPaise: number }[] = [];
-    for (const [categoryId, value] of Object.entries(categoryInputs)) {
+    const memberLimits: { userId: string; limitPaise: number }[] = [];
+    for (const [userId, value] of Object.entries(memberInputs)) {
       if (!value.trim()) continue;
       const limitPaise = parseBudgetAmount(value);
       if (limitPaise === null) {
@@ -97,14 +91,14 @@ export function BudgetScreen({ navigation, route }: Props) {
         return;
       }
       if (limitPaise === 0) continue;
-      categoryLimits.push({ categoryId, limitPaise });
+      memberLimits.push({ userId, limitPaise });
     }
 
     setSaving(true);
     setActionError('');
     setStatusMessage('');
     try {
-      await saveBudget({ month, year, totalBudgetPaise, categoryLimits });
+      await saveBudget({ month, year, totalBudgetPaise, memberLimits });
       refresh();
       setStatusMessage(t('budget.saved'));
     } catch (saveError) {
@@ -223,56 +217,48 @@ export function BudgetScreen({ navigation, route }: Props) {
                   keyboardType="decimal-pad"
                   editable={!saving}
                 />
-                <SectionTitle title={t('budget.categoryLimits')} titleStyle={styles.subsectionTitle} />
+                <SectionTitle title={t('budget.memberLimits')} titleStyle={styles.subsectionTitle} />
                 <Text style={styles.limitsSummary}>
                   {t('budget.limitsSet', { count: limitsSetCount })}
                 </Text>
-                {categoriesLoading ? (
-                  <SkeletonPlaceholder lines={3} />
-                ) : activeCategories.length ? (
-                  activeCategories.map((category) => {
-                    const categoryName = getCategoryLabel(
-                      category.name,
-                      category.translationKey,
-                      t,
-                    );
-                    const limitValue = categoryInputs[category.id] ?? '';
+                {members.length ? (
+                  members.map((member) => {
+                    const limitValue = memberInputs[member.userId] ?? '';
                     const limitPaise = parseBudgetAmount(limitValue) ?? 0;
                     const hasLimit = limitPaise > 0;
 
                     return (
                       <View
-                        key={category.id}
+                        key={member.userId}
                         style={[
-                          styles.categoryInputRow,
-                          hasLimit && styles.categoryInputRowSet,
+                          styles.memberInputRow,
+                          hasLimit && styles.memberInputRowSet,
                         ]}
                       >
-                        <IconCircle
-                          icon={category.iconKey}
-                          size={componentSizes.touchTarget}
-                          iconSize={iconSizes.small}
-                          backgroundColor={appColors[category.colorKey]}
+                        <Avatar
+                          name={member.name}
+                          imageUri={member.avatar}
+                          size="sm"
                         />
-                        <Text style={styles.categoryName} numberOfLines={2}>
-                          {categoryName}
+                        <Text style={styles.memberName} numberOfLines={2}>
+                          {member.name}
                         </Text>
                         <AppTextInput
-                          accessibilityLabel={t('budget.categoryLimitFor', {
-                            category: categoryName,
+                          accessibilityLabel={t('budget.memberLimitFor', {
+                            member: member.name,
                           })}
                           value={limitValue}
                           onChangeText={(value) =>
-                            setCategoryInputs((previous) => ({
+                            setMemberInputs((previous) => ({
                               ...previous,
-                              [category.id]: formatRupeeInput(value),
+                              [member.userId]: formatRupeeInput(value),
                             }))
                           }
                           onEndEditing={() =>
-                            setCategoryInputs((previous) => {
-                              const value = previous[category.id] ?? '';
+                            setMemberInputs((previous) => {
+                              const value = previous[member.userId] ?? '';
                               if (parseBudgetAmount(value) !== 0) return previous;
-                              return { ...previous, [category.id]: '' };
+                              return { ...previous, [member.userId]: '' };
                             })
                           }
                           keyboardType="decimal-pad"
@@ -290,13 +276,13 @@ export function BudgetScreen({ navigation, route }: Props) {
                         {hasLimit ? (
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={t('budget.clearCategoryLimit', {
-                              category: categoryName,
+                            accessibilityLabel={t('budget.clearMemberLimit', {
+                              member: member.name,
                             })}
                             onPress={() =>
-                              setCategoryInputs((previous) => ({
+                              setMemberInputs((previous) => ({
                                 ...previous,
-                                [category.id]: '',
+                                [member.userId]: '',
                               }))
                             }
                             disabled={saving}
@@ -315,7 +301,7 @@ export function BudgetScreen({ navigation, route }: Props) {
                     );
                   })
                 ) : (
-                  <Text style={styles.mutedText}>{t('budget.noCategories')}</Text>
+                  <Text style={styles.mutedText}>{t('budget.noMembers')}</Text>
                 )}
                 {hasPreviousMonthBudget ? (
                   <PrimaryButton
@@ -329,43 +315,40 @@ export function BudgetScreen({ navigation, route }: Props) {
             </>
           ) : data?.budget ? (
             <AppCard>
-              <SectionTitle title={t('budget.categoryLimits')} />
-              {data.categoryUsage.length ? (
+              <SectionTitle title={t('budget.memberLimits')} />
+              {data.memberUsage.length ? (
                 <>
                   <Text style={styles.limitsSummary}>
                     {t('budget.limitsSet', { count: limitsSetCount })}
                   </Text>
-                  {data.categoryUsage.map((category) => (
-                    <View key={category.categoryId} style={styles.categoryUsage}>
-                      <View style={styles.categoryUsageTop}>
-                        <IconCircle
-                          icon={category.icon}
-                          size={componentSizes.touchTarget}
-                          iconSize={iconSizes.small}
-                          backgroundColor={appColors[category.color]}
-                        />
-                        <Text style={styles.categoryName} numberOfLines={2}>
-                          {getCategoryLabel(category.name, category.translationKey, t)}
+                  {data.memberUsage.map((member) => (
+                    <View key={member.userId} style={styles.memberUsage}>
+                      <View style={styles.memberUsageTop}>
+                        <Avatar name={member.name} imageUri={member.avatar} size="sm" />
+                        <Text style={styles.memberName} numberOfLines={2}>
+                          {member.name}
                         </Text>
                         <Text style={styles.limitReadOnly} numberOfLines={1}>
-                          {category.limitPaise > 0
-                            ? formatPaise(category.limitPaise, locale)
+                          {member.limitPaise !== null && member.limitPaise > 0
+                            ? formatPaise(member.limitPaise, locale)
                             : t('budget.noLimit')}
                         </Text>
                       </View>
-                      <Text style={styles.categoryUsageAmount}>
-                        {t('budget.spent')}: {formatPaise(category.spentPaise, locale)}
+                      <Text style={styles.memberUsageAmount}>
+                        {t('budget.spent')}: {formatPaise(member.spentPaise, locale)}
                       </Text>
-                      <ProgressBar
-                        progress={Math.min(category.percentUsed / 100, 1)}
-                        color={getStatusColor(category.status)}
-                        style={styles.progress}
-                      />
+                      {member.limitPaise !== null && member.limitPaise > 0 ? (
+                        <ProgressBar
+                          progress={Math.min(member.percentUsed / 100, 1)}
+                          color={getStatusColor(member.status)}
+                          style={styles.progress}
+                        />
+                      ) : null}
                     </View>
                   ))}
                 </>
               ) : (
-                <Text style={styles.mutedText}>{t('budget.noCategoryLimits')}</Text>
+                <Text style={styles.mutedText}>{t('budget.noMemberLimits')}</Text>
               )}
             </AppCard>
           ) : null}
@@ -383,7 +366,7 @@ export function BudgetScreen({ navigation, route }: Props) {
               label={t('budget.save')}
               onPress={() => void save()}
               loading={saving}
-              disabled={saving || categoriesLoading}
+              disabled={saving}
             />
           </View>
         ) : null}
@@ -408,14 +391,6 @@ function getStatusColor(status: BudgetStatus): string {
   if (status === 'exceeded') return appColors.danger;
   if (status === 'warning') return appColors.warning;
   return appColors.primary;
-}
-
-function getCategoryLabel(
-  name: string,
-  translationKey: string | null | undefined,
-  translate: (key: string) => string,
-): string {
-  return translationKey ? translate(`expenseCategories.${translationKey}`) : name;
 }
 
 function getCurrentIstMonth(): { month: number; year: number } {
@@ -473,7 +448,7 @@ const styles = StyleSheet.create({
   suggestionAmount: { color: appColors.text, fontSize: typography.title, fontWeight: '700' },
   formCard: { gap: spacing.md },
   subsectionTitle: { fontSize: typography.body },
-  categoryInputRow: {
+  memberInputRow: {
     minHeight: componentSizes.touchTarget + spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -483,8 +458,8 @@ const styles = StyleSheet.create({
     marginHorizontal: -spacing.md,
     borderRadius: radii.field,
   },
-  categoryInputRowSet: { backgroundColor: appColors.accentTint },
-  categoryName: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body },
+  memberInputRowSet: { backgroundColor: appColors.accentTint },
+  memberName: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body },
   limitInput: {
     width: 120,
     height: componentSizes.historySearchHeight,
@@ -504,9 +479,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   limitsSummary: { color: appColors.secondaryText, fontSize: typography.caption },
-  categoryUsage: { gap: spacing.sm, paddingVertical: spacing.sm },
-  categoryUsageTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  categoryUsageAmount: { color: appColors.secondaryText, fontSize: typography.caption },
+  memberUsage: { gap: spacing.sm, paddingVertical: spacing.sm },
+  memberUsageTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  memberUsageAmount: { color: appColors.secondaryText, fontSize: typography.caption },
   limitReadOnly: { width: 120, color: appColors.text, fontSize: typography.body, textAlign: 'right' },
   saveBar: {
     gap: spacing.sm,

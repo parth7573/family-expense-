@@ -4,14 +4,13 @@ import type { PaymentMethod } from '@family-expense-manager/shared';
 import { AuditLogModel } from '../models/AuditLog.model';
 import { ExpenseCategoryModel } from '../models/ExpenseCategory.model';
 import { ExpenseModel } from '../models/Expense.model';
-import { AllowanceModel } from '../models/Allowance.model';
 import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { UserModel } from '../models/User.model';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 import { runAtomic } from '../utils/mongoTransaction';
-import { getIstDateParts, getIstDayRange } from '../utils/istDateRange';
+import { getIstDayRange } from '../utils/istDateRange';
 import { listExpensesQuerySchema } from '../validators/expense.validators';
 import { getSignedAssetUrl, deleteCloudinaryAsset } from '../config/cloudinary';
 import { validateImageUpload, uploadMemoryFile } from '../middlewares/upload.middleware';
@@ -34,7 +33,6 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     expenseDate: string;
     description?: string;
     notes?: string;
-    allowanceId?: string;
   };
 
   const category = await findAvailableCategory(input.categoryId, familyId);
@@ -45,10 +43,6 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     status: 'active',
   });
   if (!paidByMember) throw new AppError('Choose an active member of this family.', 400);
-  if (input.allowanceId) {
-    await validateAllowanceUse(request, input.allowanceId, familyId, paidById);
-  }
-
   const paidByUser =
     paidById === idOf(user._id) ? user : await UserModel.findOne({ _id: paidById, isActive: true });
   if (!paidByUser) throw new AppError('The selected family member is not available.', 400);
@@ -61,9 +55,6 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     familyId,
     createdBy: user._id,
     paidBy: paidById,
-    ...(input.allowanceId
-      ? { allowanceId: input.allowanceId, isAllowanceExpense: true }
-      : { isAllowanceExpense: false }),
     title: input.title?.trim() || category.name,
     amountPaise: input.amountPaise,
     categoryId: input.categoryId,
@@ -125,7 +116,6 @@ export const listExpenses: RequestHandler = asyncHandler(async (request, respons
   const filter: Record<string, unknown> = {
     familyId,
     isDeleted: false,
-    isAllowanceExpense: { $ne: true },
   };
   if (query.search) filter.title = { $regex: escapeRegex(query.search), $options: 'i' };
   if (query.memberId) filter.paidBy = query.memberId;
@@ -175,7 +165,6 @@ export const getExpense: RequestHandler = asyncHandler(async (request, response)
     isDeleted: false,
   }).populate(POPULATE_EXPENSES);
   if (!expense) throw new AppError('Expense not found.', 404);
-  assertCanViewAllowanceExpense(request, expense);
 
   return sendSuccess(response, 'Expense loaded.', {
     expense: await serializeExpenseWithReceipt(expense),
@@ -191,7 +180,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
     isDeleted: false,
   });
   if (!expense) throw new AppError('Expense not found.', 404);
-  assertCanViewAllowanceExpense(request, expense);
   assertCanManageExpense(request, expense);
 
   const input = request.body as {
@@ -203,7 +191,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
     expenseDate?: string;
     description?: string;
     notes?: string;
-    allowanceId?: string | null;
   };
   const before = toPlain(expense);
   const existingCategoryId = idOf(before.categoryId);
@@ -219,14 +206,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
     if (!category) throw new AppError('Choose an active category from this family.', 400);
   }
   const paidById = input.paidBy ?? idOf(before.paidBy);
-  const nextAllowanceId =
-    input.allowanceId === undefined
-      ? idOf(before.allowanceId) || undefined
-      : input.allowanceId ?? undefined;
-  if (nextAllowanceId) {
-    await validateAllowanceUse(request, nextAllowanceId, familyId, paidById);
-  }
-
   let paidByUser: unknown;
   if (input.paidBy) {
     const paidByMember = await FamilyMemberModel.findOne({
@@ -255,10 +234,6 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
   if (input.expenseDate !== undefined) updates.expenseDate = new Date(input.expenseDate);
   if (input.description !== undefined) updates.description = input.description;
   if (input.notes !== undefined) updates.notes = input.notes;
-  if (input.allowanceId !== undefined) {
-    updates.allowanceId = input.allowanceId;
-    updates.isAllowanceExpense = input.allowanceId !== null;
-  }
 
   const auditId = new Types.ObjectId();
   const beforeSnapshot = expenseSnapshot(before);
@@ -315,7 +290,6 @@ export const deleteExpense: RequestHandler = asyncHandler(async (request, respon
     isDeleted: false,
   });
   if (!expense) throw new AppError('Expense not found.', 404);
-  assertCanViewAllowanceExpense(request, expense);
   assertCanManageExpense(request, expense);
 
   const before = toPlain(expense);
@@ -371,7 +345,6 @@ export const uploadExpenseReceipt: RequestHandler = asyncHandler(async (request,
     isDeleted: false,
   });
   if (!expense) throw new AppError('Expense not found.', 404);
-  assertCanViewAllowanceExpense(request, expense);
   assertCanManageExpense(request, expense);
 
   const file = validateImageUpload(request);
@@ -411,7 +384,6 @@ export const deleteExpenseReceipt: RequestHandler = asyncHandler(async (request,
     isDeleted: false,
   });
   if (!expense) throw new AppError('Expense not found.', 404);
-  assertCanViewAllowanceExpense(request, expense);
   assertCanManageExpense(request, expense);
 
   const before = toPlain(expense);
@@ -469,46 +441,6 @@ function assertCanManageExpense(request: Request, expense: unknown): void {
   }
 }
 
-async function validateAllowanceUse(
-  request: Request,
-  allowanceId: string,
-  familyId: Types.ObjectId,
-  paidById: string,
-): Promise<void> {
-  const allowance = await AllowanceModel.findOne({
-    _id: allowanceId,
-    familyId,
-    isDeleted: false,
-    isActive: true,
-  }).select('memberUserId startDate endDate');
-  if (!allowance) throw new AppError('Choose an active allowance from this family.', 400);
-  const today = getIstDateParts(new Date());
-  const toDateKey = (date: Date) => formatDateParts(getIstDateParts(date));
-  const todayKey = formatDateParts(today);
-  const startKey = toDateKey(allowance.startDate);
-  const endKey = allowance.endDate ? toDateKey(allowance.endDate) : undefined;
-  if (startKey > todayKey || (endKey && endKey < todayKey)) {
-    throw new AppError('This allowance is outside its active date range.', 400);
-  }
-  if (idOf(allowance.memberUserId) !== paidById) {
-    throw new AppError('This allowance belongs to another family member.', 403);
-  }
-  if (idOf(request.user?._id) !== paidById) {
-    throw new AppError('You can only use your own allowance.', 403);
-  }
-}
-
-function formatDateParts(parts: { year: number; month: number; day: number }): string {
-  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
-}
-
-function assertCanViewAllowanceExpense(request: Request, expense: unknown): void {
-  const plain = toPlain(expense);
-  if (plain.isAllowanceExpense !== true) return;
-  if (request.familyRole === 'admin' || idOf(plain.paidBy) === idOf(request.user?._id)) return;
-  throw new AppError('This allowance expense is not available.', 404);
-}
-
 function requireUser(request: Request) {
   if (!request.user) throw new AppError('Please log in to continue.', 401);
   return request.user;
@@ -556,8 +488,6 @@ function serializeExpense(
     paidBy: serializeUser(paidByValue),
     title: expense.title,
     amountPaise: expense.amountPaise,
-    isAllowanceExpense: expense.isAllowanceExpense === true,
-    allowanceId: expense.allowanceId ? idOf(expense.allowanceId) : null,
     categoryId: idOf(expense.categoryId),
     category: category.name
       ? {
@@ -640,8 +570,6 @@ function expenseSnapshot(value: unknown) {
   return {
     title: expense.title,
     amountPaise: expense.amountPaise,
-    allowanceId: expense.allowanceId ? idOf(expense.allowanceId) : null,
-    isAllowanceExpense: expense.isAllowanceExpense === true,
     categoryId: idOf(expense.categoryId),
     paidBy: idOf(expense.paidBy),
     paymentMethod: expense.paymentMethod,
@@ -672,8 +600,6 @@ function restorableExpenseFields(expense: Record<string, unknown>) {
     expenseDate: expense.expenseDate,
     description: expense.description,
     notes: expense.notes,
-    allowanceId: expense.allowanceId,
-    isAllowanceExpense: expense.isAllowanceExpense,
     receipt: expense.receipt,
   };
 }

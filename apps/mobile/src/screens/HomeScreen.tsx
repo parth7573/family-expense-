@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
+import * as Sharing from 'expo-sharing';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Text } from 'react-native-paper';
+import { Modal, Portal, Text } from 'react-native-paper';
 import type { MainTabParamList } from '../navigation/types';
 import {
   AmountText,
@@ -22,17 +23,17 @@ import {
   ProgressBar,
   QuickStatsCard,
   QuickActionsCard,
+  RoleBadge,
   SectionHeader,
   SkeletonPlaceholder,
   TrendChip,
   TextButton,
+  SecondaryButton,
 } from '../components/ui';
 import { useBudget } from '../hooks/useBudget';
-import { useAllowances } from '../hooks/useAllowances';
 import { useDashboard } from '../hooks/useDashboard';
 import { useReports } from '../hooks/useReports';
 import type {
-  Allowance,
   DashboardCategoryTotal,
   DashboardMemberTotal,
   DashboardRecentExpense,
@@ -49,6 +50,8 @@ import {
   typography,
 } from '../theme/theme';
 import { formatPaise } from '../utils/currency';
+import { downloadMonthlyExport } from '../services/api/reports';
+import { friendlyError } from '../utils/friendlyError';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Home'>;
 type PastelTint = 'lavender' | 'peach' | 'mint' | 'sky' | 'butter' | 'rose';
@@ -59,12 +62,10 @@ export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<Props['navigation']>();
   const { user, family } = useAuth();
-  const {
-    allowances,
-    loading: allowancesLoading,
-    error: allowancesError,
-    refresh: refreshAllowances,
-  } = useAllowances();
+  const [membersVisible, setMembersVisible] = useState(false);
+  const [exportVisible, setExportVisible] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const { summary, extras, loading, error, refresh } = useDashboard(
@@ -93,8 +94,7 @@ export function HomeScreen() {
     refresh();
     refreshBudget();
     refreshReport();
-    refreshAllowances();
-  }, [refresh, refreshAllowances, refreshBudget, refreshReport]);
+  }, [refresh, refreshBudget, refreshReport]);
 
   const openHistory = useCallback(
     (filter?: { categoryId?: string; memberId?: string }) => {
@@ -119,14 +119,14 @@ export function HomeScreen() {
 
   const actions = [
     {
-      label: t('allowances.documentsAction'),
+      label: t('dashboard.documentsAction'),
       icon: 'folder-outline' as const,
       backgroundColor: appColors.sky,
       onPress: () =>
         navigation.navigate('ProfileStack', { screen: 'FamilyDocuments' }),
     },
     {
-      label: t('allowances.budgetAction'),
+      label: t('dashboard.budgetAction'),
       icon: 'wallet-outline' as const,
       backgroundColor: appColors.butter,
       onPress: () =>
@@ -136,16 +136,19 @@ export function HomeScreen() {
         }),
     },
     {
-      label: t('allowances.shortTitle'),
-      icon: 'cash-multiple' as const,
+      label: t('dashboard.exportAction'),
+      icon: 'export-variant' as const,
       backgroundColor: appColors.mint,
-      onPress: () => navigation.navigate('ProfileStack', { screen: 'Allowances' }),
+      onPress: () => {
+        setExportError('');
+        setExportVisible(true);
+      },
     },
     {
-      label: t('allowances.membersAction'),
+      label: t('dashboard.membersAction'),
       icon: 'account-group-outline' as const,
       backgroundColor: appColors.lavender,
-      onPress: () => navigation.navigate('ProfileStack', { screen: 'ProfileHome' }),
+      onPress: () => setMembersVisible(true),
     },
   ];
 
@@ -153,6 +156,24 @@ export function HomeScreen() {
   const addedToday = new Set(extras?.addedTodayUserIds ?? []);
   const miniAmount =
     summary ? formatPaise(summary.monthTotalPaise, locale) : '—';
+
+  const exportCurrentMonth = async (format: 'pdf' | 'csv') => {
+    setExporting(true);
+    setExportError('');
+    try {
+      const uri = await downloadMonthlyExport(format, currentMonth.month, currentMonth.year);
+      if (!(await Sharing.isAvailableAsync())) throw new Error(t('reports.sharingUnavailable'));
+      await Sharing.shareAsync(uri, {
+        mimeType: format === 'pdf' ? 'application/pdf' : 'text/csv',
+        dialogTitle: t(format === 'pdf' ? 'reports.downloadPdf' : 'reports.exportCsv'),
+      });
+      setExportVisible(false);
+    } catch (exportErrorValue) {
+      setExportError(friendlyError(exportErrorValue, t));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <CollapsibleHero
@@ -246,26 +267,6 @@ export function HomeScreen() {
           actions={actions}
           title={t('dashboard.quickActions')}
         />
-
-        {allowancesError ? (
-          <AppCard>
-            <Text style={styles.errorText}>{allowancesError}</Text>
-            <PrimaryButton label={t('common.retry')} onPress={refreshAllowances} />
-          </AppCard>
-        ) : null}
-        {allowancesLoading ? (
-          <AppCard title={t('allowances.homeTitle')}>
-            <SkeletonPlaceholder lines={2} />
-          </AppCard>
-        ) : allowances.some((allowance) => allowance.isActive) ? (
-          <AllowanceHomeCard
-            allowances={allowances}
-            isAdmin={family?.role === 'admin'}
-            locale={locale}
-            translate={t}
-            onPress={() => navigation.navigate('ProfileStack', { screen: 'Allowances' })}
-          />
-        ) : null}
 
         {error || budgetError ? (
           <AppCard>
@@ -536,6 +537,54 @@ export function HomeScreen() {
             <EmptyState title={t('dashboard.noExpensesMonth')} />
           </AppCard>
         )}
+        <Portal>
+          <Modal
+            visible={membersVisible}
+            onDismiss={() => setMembersVisible(false)}
+            contentContainerStyle={styles.sheet}
+          >
+            <Text style={styles.sheetTitle}>{t('family.familyMembers')}</Text>
+            {family?.members.map((member) => (
+              <View key={member.memberId} style={styles.sheetMemberRow}>
+                <Avatar name={member.name} imageUri={member.profileImage} size="sm" />
+                <Text style={styles.sheetMemberName} numberOfLines={1}>{member.name}</Text>
+                <RoleBadge
+                  role={member.role}
+                  adminLabel={t('family.admin')}
+                  memberLabel={t('family.member')}
+                />
+              </View>
+            ))}
+            <SecondaryButton label={t('common.close')} onPress={() => setMembersVisible(false)} />
+          </Modal>
+          <Modal
+            visible={exportVisible}
+            onDismiss={() => {
+              if (!exporting) setExportVisible(false);
+            }}
+            contentContainerStyle={styles.sheet}
+          >
+            <Text style={styles.sheetTitle}>{t('reports.exportTitle')}</Text>
+            {exportError ? <Text style={styles.errorText}>{exportError}</Text> : null}
+            <PrimaryButton
+              label={t('reports.downloadPdf')}
+              icon="file-pdf-box"
+              loading={exporting}
+              disabled={exporting}
+              onPress={() => void exportCurrentMonth('pdf')}
+            />
+            <SecondaryButton
+              label={t('reports.exportCsv')}
+              disabled={exporting}
+              onPress={() => void exportCurrentMonth('csv')}
+            />
+            <TextButton
+              label={t('common.cancel')}
+              disabled={exporting}
+              onPress={() => setExportVisible(false)}
+            />
+          </Modal>
+        </Portal>
     </CollapsibleHero>
   );
 }
@@ -595,66 +644,6 @@ function SafeToSpendCard({
             {translate('budget.percentUsed', { percent: Math.round(percentUsed) })}
           </Text>
         </View>
-      </AppCard>
-    </Pressable>
-  );
-}
-
-function AllowanceHomeCard({
-  allowances,
-  isAdmin,
-  locale,
-  translate,
-  onPress,
-}: {
-  allowances: Allowance[];
-  isAdmin: boolean;
-  locale: string;
-  translate: TFunction;
-  onPress: () => void;
-}) {
-  const activeAllowances = allowances.filter((item) => item.isActive);
-  const totalGiven = activeAllowances.reduce((sum, item) => sum + item.totalGivenPaise, 0);
-  const totalSpent = activeAllowances.reduce((sum, item) => sum + item.spentPaise, 0);
-  const remaining = activeAllowances.reduce((sum, item) => sum + Math.max(item.remainingPaise, 0), 0);
-  const over = activeAllowances.reduce((sum, item) => sum + item.overPaise, 0);
-  const isOver = activeAllowances.some((item) => item.status === 'over');
-  const isLow = activeAllowances.some((item) => item.isLow);
-  const statusColor = isOver ? appColors.danger : isLow ? appColors.warning : appColors.success;
-
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      <AppCard
-        title={translate('allowances.homeTitle')}
-        rightAction={
-          <TextButton
-            label={translate('allowances.viewAll')}
-            onPress={onPress}
-            style={styles.allowanceViewButton}
-          />
-        }
-      >
-        <Text style={styles.allowanceSummary} numberOfLines={1}>
-          {isAdmin
-            ? translate('allowances.homeAdminSummary', {
-                count: activeAllowances.length,
-                amount: formatPaise(remaining, locale),
-              })
-            : translate('allowances.homeSummary', { amount: formatPaise(remaining, locale) })}
-        </Text>
-        <ProgressBar
-          progress={totalGiven > 0 ? totalSpent / totalGiven : 0}
-          color={statusColor}
-        />
-        {isOver ? (
-          <Text style={[styles.allowanceAlert, { color: appColors.danger }]} numberOfLines={2}>
-            {translate('allowances.overAlert', { amount: formatPaise(over, locale) })}
-          </Text>
-        ) : isLow ? (
-          <Text style={[styles.allowanceAlert, { color: appColors.warning }]} numberOfLines={2}>
-            {translate('allowances.lowAlert')}
-          </Text>
-        ) : null}
       </AppCard>
     </Pressable>
   );
@@ -838,13 +827,26 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   errorText: { color: appColors.danger, fontSize: typography.body },
+  sheet: {
+    marginTop: 'auto',
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderTopLeftRadius: radii.card,
+    borderTopRightRadius: radii.card,
+    backgroundColor: appColors.surface,
+  },
+  sheetTitle: { color: appColors.text, fontSize: typography.subtitle, fontWeight: '700' },
+  sheetMemberRow: {
+    minHeight: componentSizes.touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  sheetMemberName: { flex: 1, minWidth: 0, color: appColors.text, fontSize: typography.body },
   promptRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   promptCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
   cardTitle: { color: appColors.text, fontSize: typography.subtitle, fontWeight: '700' },
   mutedText: { color: appColors.secondaryText, fontSize: typography.caption },
-  allowanceViewButton: { minHeight: componentSizes.touchTarget - spacing.xs, marginRight: -spacing.md },
-  allowanceSummary: { color: appColors.text, fontSize: typography.body, fontWeight: '700' },
-  allowanceAlert: { fontSize: typography.caption, fontWeight: '700' },
   safeSpendText: { color: appColors.text, fontSize: typography.subtitle, lineHeight: typography.subtitle + 6, fontWeight: '700' },
   exceededText: { color: appColors.danger },
   budgetMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
