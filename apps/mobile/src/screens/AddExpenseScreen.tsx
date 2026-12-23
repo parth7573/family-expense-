@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button, Chip, Modal, Portal, Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
@@ -37,6 +38,7 @@ import {
   TextButton,
 } from '../components/ui';
 import { createCategory } from '../services/api/categories';
+import { previewBudgetImpact } from '../services/api/budgets';
 import {
   createExpense,
   deleteExpenseReceipt,
@@ -45,7 +47,12 @@ import {
   updateExpense,
   uploadExpenseReceipt,
 } from '../services/api/expenses';
-import type { CreateCategoryInput, ExpenseCategory } from '../services/api/types';
+import type {
+  BudgetPreview,
+  BudgetPreviewSection,
+  CreateCategoryInput,
+  ExpenseCategory,
+} from '../services/api/types';
 import type { MainTabParamList } from '../navigation/types';
 import { useCategories } from '../hooks/useCategories';
 import { useAuth } from '../store/AuthContext';
@@ -115,6 +122,8 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [error, setError] = useState('');
   const [snackbar, setSnackbar] = useState('');
   const [successVisible, setSuccessVisible] = useState(false);
+  const [budgetPreview, setBudgetPreview] = useState<Awaited<ReturnType<typeof previewBudgetImpact>> | null>(null);
+  const [budgetPreviewVisible, setBudgetPreviewVisible] = useState(false);
   const successScale = useRef(new Animated.Value(0.7)).current;
   const keypadProgress = useRef(new Animated.Value(0)).current;
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,6 +131,8 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
 
   const amountPaise = parseRupeesToPaise(amountInput);
   const isEditing = Boolean(expenseId);
+  const previewExceeded =
+    budgetPreview?.total?.status === 'exceeded' || budgetPreview?.member?.status === 'exceeded';
   const currentUser = family?.members.find((member) => member.userId === user?.id);
   const selectedMember = family?.members.find((member) => member.userId === paidById);
   const availableCategories = useMemo(() => {
@@ -285,6 +296,29 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   };
 
   const handleSave = async () => {
+    if (amountPaise === null || !selectedCategoryId) return;
+    setSaving(true);
+    try {
+      const preview = await previewBudgetImpact({
+        amountPaise,
+        paidBy: paidById || user?.id,
+        expenseDate: expenseDate.toISOString(),
+        ...(expenseId ? { excludeExpenseId: expenseId } : {}),
+      });
+      if (hasBudgetAlert(preview)) {
+        setBudgetPreview(preview);
+        setBudgetPreviewVisible(true);
+        return;
+      }
+    } catch {
+      // Budget preview is advisory; an unavailable preview must not block saving.
+    } finally {
+      setSaving(false);
+    }
+    await saveExpense();
+  };
+
+  const saveExpense = async () => {
     if (amountPaise === null || !selectedCategoryId) return;
     Keyboard.dismiss();
     setSaving(true);
@@ -837,6 +871,54 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
           ) : datePickerVisible ? (
             <DateTimePicker value={expenseDate} mode="date" onChange={handleDateChange} />
           ) : null}
+          <Modal
+            visible={budgetPreviewVisible && Boolean(budgetPreview)}
+            onDismiss={() => setBudgetPreviewVisible(false)}
+            contentContainerStyle={[
+              styles.budgetAlertSheet,
+              previewExceeded ? styles.budgetAlertDanger : styles.budgetAlertWarning,
+            ]}
+          >
+            <View style={styles.budgetAlertContent}>
+              <View style={styles.budgetAlertHeading}>
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={iconSizes.large}
+                  color={previewExceeded ? appColors.danger : appColors.warning}
+                />
+                <Text style={styles.budgetAlertTitle}>{t('budgetAlert.title')}</Text>
+              </View>
+              {budgetPreview?.total && budgetPreview.total.status !== 'ok' ? (
+                <View style={styles.budgetAlertBlock}>
+                  <Text style={styles.budgetAlertLabel}>{t('budgetAlert.total')}</Text>
+                  <Text style={styles.budgetAlertMessage}>
+                    {previewSectionMessage(budgetPreview.total, t, i18n.language)}
+                  </Text>
+                </View>
+              ) : null}
+              {budgetPreview?.member && budgetPreview.member.status !== 'ok' ? (
+                <View style={styles.budgetAlertBlock}>
+                  <Text style={styles.budgetAlertLabel}>
+                    {t('budgetAlert.member', { name: selectedMember?.name ?? user?.name ?? '' })}
+                  </Text>
+                  <Text style={styles.budgetAlertMessage}>
+                    {previewSectionMessage(budgetPreview.member, t, i18n.language)}
+                  </Text>
+                </View>
+              ) : null}
+              <PrimaryButton
+                label={t('budgetAlert.addAnyway')}
+                onPress={() => {
+                  setBudgetPreviewVisible(false);
+                  void saveExpense();
+                }}
+              />
+              <SecondaryButton
+                label={t('budgetAlert.edit')}
+                onPress={() => setBudgetPreviewVisible(false)}
+              />
+            </View>
+          </Modal>
         </Portal>
         <Snackbar
           visible={Boolean(snackbar)}
@@ -1033,10 +1115,50 @@ const styles = StyleSheet.create({
   modalAction: { flex: 1 },
   memberOption: { minHeight: componentSizes.buttonHeight, justifyContent: 'center' },
   datePickerContent: { gap: spacing.md },
+  budgetAlertSheet: {
+    marginHorizontal: spacing.screen,
+    padding: spacing.xl,
+    backgroundColor: appColors.surface,
+    borderRadius: radii.card,
+    ...shadows.card,
+  },
+  budgetAlertDanger: { borderWidth: 2, borderColor: appColors.danger },
+  budgetAlertWarning: { borderWidth: 2, borderColor: appColors.warning },
+  budgetAlertContent: { gap: spacing.md },
+  budgetAlertHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  budgetAlertTitle: { flex: 1, color: appColors.text, fontSize: typography.title, fontWeight: '700' },
+  budgetAlertBlock: { gap: spacing.xs },
+  budgetAlertLabel: { color: appColors.text, fontWeight: '700', fontSize: typography.body },
+  budgetAlertMessage: { color: appColors.secondaryText, fontSize: typography.body, lineHeight: 22 },
 });
 
 function getCurrencyLocale(language: string): string {
   if (language === 'hi') return 'hi-IN';
   if (language === 'gu') return 'gu-IN';
   return 'en-IN';
+}
+
+function hasBudgetAlert(preview: BudgetPreview): boolean {
+  return preview.total?.status === 'warning' ||
+    preview.total?.status === 'exceeded' ||
+    preview.member?.status === 'warning' ||
+    preview.member?.status === 'exceeded';
+}
+
+function previewSectionMessage(
+  section: BudgetPreviewSection,
+  translate: TFunction,
+  language: string,
+): string {
+  const limit = section.budgetPaise ?? section.limitPaise ?? 0;
+  const before = Math.max(0, limit - section.spentPaise);
+  if (section.status === 'exceeded' || section.remainingAfterPaise < 0) {
+    return translate('budgetAlert.over', {
+      amount: formatPaise(Math.max(0, -section.remainingAfterPaise), getCurrencyLocale(language)),
+    });
+  }
+  return translate('budgetAlert.warning', {
+    leftNow: formatPaise(before, getCurrencyLocale(language)),
+    leftAfter: formatPaise(Math.max(0, section.remainingAfterPaise), getCurrencyLocale(language)),
+  });
 }

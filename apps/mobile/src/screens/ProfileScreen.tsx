@@ -427,9 +427,16 @@ export function ProfileScreen({ navigation }: Props) {
             onPress={() => setLanguageDialogVisible(true)}
           />
           <ListRow
-            title={t('profile.notifications')}
+            title={t('notifications.title')}
             leading={<IconCircle icon="bell-outline" backgroundColor={appColors.peach} />}
-            right={<Text style={styles.comingSoon}>{t('profile.comingSoon')}</Text>}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('NotificationCenter')}
+          />
+          <ListRow
+            title={t('notifications.preferencesTitle')}
+            leading={<IconCircle icon="bell-cog-outline" backgroundColor={appColors.lavender} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('NotificationPreferences')}
           />
         </AppCard>
 
@@ -578,7 +585,6 @@ const styles = StyleSheet.create({
   buttonRow: { width: '100%', flexDirection: 'row', gap: spacing.sm },
   flexButton: { flex: 1, minWidth: 0 },
   memberRight: { width: 132, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
-  comingSoon: { color: appColors.secondaryText, fontSize: typography.caption },
   error: { color: appColors.danger },
   familyNameSheet: {
     position: 'absolute',

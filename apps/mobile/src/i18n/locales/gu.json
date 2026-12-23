@@ -117,7 +117,7 @@
     "documentsAction": "દસ્તાવેજો",
     "reportsAction": "અહેવાલો",
     "budgetAction": "બજેટ",
-    "exportAction": "નિકાસ",
+    "notificationsAction": "સૂચનાઓ",
     "membersAction": "સભ્યો",
     "safeToSpend": "સુરક્ષિત ખર્ચ",
     "safeToSpendToday": "આજે તમે આશરે {{amount}} ખર્ચી શકો છો",
@@ -144,6 +144,69 @@
     "noExpensesMonth": "આ મહિને કોઈ ખર્ચ નથી",
     "noExpensesMonthHint": "અહીં ખર્ચ જોવા માટે પહેલો ખર્ચ ઉમેરો.",
     "others": "અન્ય"
+  },
+  "notifications": {
+    "title": "સૂચનાઓ",
+    "emptyTitle": "તમે બધી સૂચનાઓ જોઈ લીધી છે",
+    "markAllRead": "બધી વાંચેલી કરો",
+    "loadMore": "વધુ લોડ કરો",
+    "today": "આજે",
+    "yesterday": "ગઈકાલે",
+    "justNow": "હમણાં",
+    "options": "સૂચના વિકલ્પો",
+    "deleteTitle": "સૂચના દૂર કરવી?",
+    "deleteMessage": "આ સૂચના દૂર કરવામાં આવશે.",
+    "preferencesTitle": "સૂચના પસંદગીઓ",
+    "preferencesDescription": "તમે કયા ઇન-ઍપ અપડેટ મેળવવા માંગો છો તે પસંદ કરો.",
+    "groups": {
+      "expenses": "ખર્ચ",
+      "members": "સભ્યો",
+      "budget": "બજેટ",
+      "documents": "દસ્તાવેજો",
+      "reports": "અહેવાલો"
+    },
+    "items": {
+      "expense_added": {
+        "title": "પરિવારનો નવો ખર્ચ",
+        "body": "{{actor}}એ {{title}} માટે {{amountPaise}} ઉમેર્યા."
+      },
+      "member_joined": {
+        "title": "સભ્ય જોડાયા",
+        "body": "{{member}} તમારા પરિવારમાં જોડાયા."
+      },
+      "budget_warning": {
+        "title": "પરિવારનું બજેટ લગભગ વપરાયું",
+        "body": "તમારા પરિવારે માસિક બજેટના 80% ખર્ચી નાખ્યા છે."
+      },
+      "budget_exceeded": {
+        "title": "પરિવારનું બજેટ વટાવ્યું",
+        "body": "તમારા પરિવારે માસિક બજેટ વટાવ્યું છે."
+      },
+      "member_budget_warning": {
+        "title": "સભ્યની મર્યાદા લગભગ વપરાઈ",
+        "body": "{{member}}એ પોતાની માસિક મર્યાદાના 80% ખર્ચ્યા છે."
+      },
+      "member_budget_exceeded": {
+        "title": "સભ્યની મર્યાદા વટાવી",
+        "body": "{{member}}એ પોતાની માસિક મર્યાદા વટાવી છે."
+      },
+      "budget_updated": {
+        "title": "પરિવારનું બજેટ બદલાયું",
+        "body": "પરિવારનું માસિક બજેટ બદલાયું છે."
+      },
+      "document_expiring": {
+        "title": "દસ્તાવેજની સમયમર્યાદા નજીક",
+        "body": "{{title}} {{days}} દિવસમાં સમાપ્ત થશે."
+      },
+      "document_expired": {
+        "title": "દસ્તાવેજની સમયમર્યાદા પૂરી",
+        "body": "{{title}}ની સમયમર્યાદા પૂરી થઈ ગઈ છે."
+      },
+      "report_ready": {
+        "title": "માસિક અહેવાલ તૈયાર છે",
+        "body": "{{month}} {{year}}નો અહેવાલ જોવા માટે તૈયાર છે."
+      }
+    }
   },
   "budget": {
     "title": "માસિક બજેટ",
@@ -172,6 +235,15 @@
     "save": "બજેટ સાચવો",
     "copyPrevious": "પહેલાંના મહિનાનું બજેટ કૉપી કરો",
     "noMemberLimits": "સભ્યની કોઈ મર્યાદા નક્કી નથી."
+  },
+  "budgetAlert": {
+    "title": "બજેટ સૂચના",
+    "total": "પરિવારનું બજેટ",
+    "member": "{{name}}ની મર્યાદા",
+    "warning": "હમણાં {{leftNow}} અને આ ખર્ચ પછી {{leftAfter}} બાકી રહેશે.",
+    "over": "આ ખર્ચ મર્યાદાથી {{amount}} વધુ થશે.",
+    "addAnyway": "તેમ છતાં ઉમેરો",
+    "edit": "સંપાદિત કરો"
   },
   "reports": {
     "title": "અહેવાલો",
@@ -431,8 +503,6 @@
     "copy": "કૉપી",
     "share": "શેર",
     "documentsLink": "પરિવારના દસ્તાવેજો",
-    "notifications": "સૂચનાઓ",
-    "comingSoon": "ટૂંક સમયમાં",
     "dangerZone": "જોખમ વિસ્તાર"
   },
   "errors": {
@@ -449,7 +519,7 @@
     "invalidCredential": "ઇમેઇલ અને પાસવર્ડ સાચા નથી.",
     "weakPassword": "ઓછામાં ઓછા 6 અક્ષરનો મજબૂત પાસવર્ડ પસંદ કરો.",
     "network": "કનેક્ટ થઈ શક્યું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો.",
-    "tooManyRequests": "ઘણા પ્રયાસો થયા. થોડી વાર પછી ફરી પ્રયાસ કરો.",
+    "tooManyRequests": "ઘણી વિનંતીઓ થઈ છે. કૃપા કરીને થોડી વાર પછી ફરી પ્રયાસ કરો.",
     "invalidEmailFirebase": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
     "familyCodeNotFound": "આ પરિવાર કોડ મળ્યો નથી. તપાસીને ફરી પ્રયાસ કરો.",
     "alreadyInFamily": "તમે પહેલેથી સક્રિય પરિવારમાં છો.",

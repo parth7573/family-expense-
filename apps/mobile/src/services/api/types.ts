@@ -261,6 +261,69 @@ export interface BudgetSummary {
   suggestedFrom: FamilyBudget | null;
 }
 
+export type NotificationType =
+  | 'expense_added'
+  | 'member_joined'
+  | 'budget_warning'
+  | 'budget_exceeded'
+  | 'member_budget_warning'
+  | 'member_budget_exceeded'
+  | 'budget_updated'
+  | 'document_expiring'
+  | 'document_expired'
+  | 'report_ready';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  titleKey: string;
+  bodyKey: string;
+  params: Record<string, string | number | boolean>;
+  entityType: string | null;
+  entityId: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface NotificationListResponse {
+  notifications: AppNotification[];
+  pagination: NotificationPagination;
+  unreadCount: number;
+}
+
+export interface NotificationPreferences {
+  expenses: boolean;
+  members: boolean;
+  budget: boolean;
+  documents: boolean;
+  reports: boolean;
+}
+
+export interface BudgetPreviewSection {
+  budgetPaise?: number | null;
+  limitPaise?: number | null;
+  spentPaise: number;
+  afterPaise: number;
+  remainingAfterPaise: number;
+  percentAfter: number;
+  status: BudgetStatus;
+}
+
+export interface BudgetPreview {
+  total: BudgetPreviewSection | null;
+  member: BudgetPreviewSection | null;
+}
+
 export interface ReportCategoryTotal {
   categoryId: string;
   name: string;

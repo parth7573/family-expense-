@@ -14,11 +14,12 @@ jest.mock('../models/Family.model', () => ({
 }));
 
 jest.mock('../models/FamilyMember.model', () => ({
-  FamilyMemberModel: { findOne: jest.fn() },
+  FamilyMemberModel: { findOne: jest.fn(), find: jest.fn() },
 }));
 
 jest.mock('../models/Expense.model', () => ({
   ExpenseModel: {
+    aggregate: jest.fn(),
     create: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
@@ -28,6 +29,10 @@ jest.mock('../models/Expense.model', () => ({
     countDocuments: jest.fn(),
     exists: jest.fn(),
   },
+}));
+
+jest.mock('../models/Budget.model', () => ({
+  BudgetModel: { findOne: jest.fn() },
 }));
 
 jest.mock('../models/ExpenseCategory.model', () => ({
@@ -107,10 +112,13 @@ const { FamilyModel } = jest.requireMock('../models/Family.model') as {
   FamilyModel: { findOne: jest.Mock };
 };
 const { FamilyMemberModel } = jest.requireMock('../models/FamilyMember.model') as {
-  FamilyMemberModel: { findOne: jest.Mock };
+  FamilyMemberModel: Record<string, jest.Mock>;
 };
 const { ExpenseModel } = jest.requireMock('../models/Expense.model') as {
   ExpenseModel: Record<string, jest.Mock>;
+};
+const { BudgetModel } = jest.requireMock('../models/Budget.model') as {
+  BudgetModel: Record<string, jest.Mock>;
 };
 const { ExpenseCategoryModel } = jest.requireMock('../models/ExpenseCategory.model') as {
   ExpenseCategoryModel: Record<string, jest.Mock>;
@@ -165,9 +173,16 @@ beforeEach(() => {
   });
   UserModel.findOne.mockResolvedValue(userA);
   FamilyMemberModel.findOne.mockResolvedValue(membershipA);
+  FamilyMemberModel.find.mockReturnValue({
+    select: jest.fn().mockReturnValue({
+      lean: jest.fn().mockResolvedValue([]),
+    }),
+  });
   FamilyModel.findOne.mockResolvedValue(familyA);
   ExpenseCategoryModel.findOne.mockResolvedValue(categoryA);
   ExpenseModel.countDocuments.mockResolvedValue(0);
+  ExpenseModel.aggregate.mockResolvedValue([]);
+  BudgetModel.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
 });
 
 describe('Phase 3 category and expense endpoints', () => {

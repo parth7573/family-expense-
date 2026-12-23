@@ -117,7 +117,7 @@
     "documentsAction": "Documents",
     "reportsAction": "Reports",
     "budgetAction": "Budget",
-    "exportAction": "Export",
+    "notificationsAction": "Notifications",
     "membersAction": "Members",
     "safeToSpend": "Safe to spend",
     "safeToSpendToday": "You can spend about {{amount}} today",
@@ -144,6 +144,69 @@
     "noExpensesMonth": "No expenses this month",
     "noExpensesMonthHint": "Add the first one to see your spending here.",
     "others": "Others"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "emptyTitle": "You are all caught up",
+    "markAllRead": "Mark all read",
+    "loadMore": "Load more",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "justNow": "Just now",
+    "options": "Notification options",
+    "deleteTitle": "Delete notification?",
+    "deleteMessage": "This notification will be removed.",
+    "preferencesTitle": "Notification preferences",
+    "preferencesDescription": "Choose which in-app updates you want to receive.",
+    "groups": {
+      "expenses": "Expenses",
+      "members": "Members",
+      "budget": "Budget",
+      "documents": "Documents",
+      "reports": "Reports"
+    },
+    "items": {
+      "expense_added": {
+        "title": "New family expense",
+        "body": "{{actor}} added {{amountPaise}} for {{title}}."
+      },
+      "member_joined": {
+        "title": "A member joined",
+        "body": "{{member}} joined your family."
+      },
+      "budget_warning": {
+        "title": "Family budget almost used",
+        "body": "Your family has used 80% of its monthly budget."
+      },
+      "budget_exceeded": {
+        "title": "Family budget exceeded",
+        "body": "Your family has exceeded its monthly budget."
+      },
+      "member_budget_warning": {
+        "title": "Member limit almost used",
+        "body": "{{member}} has used 80% of their monthly limit."
+      },
+      "member_budget_exceeded": {
+        "title": "Member limit exceeded",
+        "body": "{{member}} has exceeded their monthly limit."
+      },
+      "budget_updated": {
+        "title": "Family budget updated",
+        "body": "The monthly family budget has been changed."
+      },
+      "document_expiring": {
+        "title": "Document expiring soon",
+        "body": "{{title}} expires in {{days}} days."
+      },
+      "document_expired": {
+        "title": "Document expired",
+        "body": "{{title}} has expired."
+      },
+      "report_ready": {
+        "title": "Monthly report is ready",
+        "body": "Your report for {{month}} {{year}} is ready to view."
+      }
+    }
   },
   "budget": {
     "title": "Monthly budget",
@@ -172,6 +235,15 @@
     "save": "Save budget",
     "copyPrevious": "Copy last month's budget",
     "noMemberLimits": "No member limits have been set."
+  },
+  "budgetAlert": {
+    "title": "Budget alert",
+    "total": "Family budget",
+    "member": "{{name}}'s limit",
+    "warning": "There is {{leftNow}} left now and {{leftAfter}} after this expense.",
+    "over": "This expense will exceed the limit by {{amount}}.",
+    "addAnyway": "Add anyway",
+    "edit": "Edit"
   },
   "reports": {
     "title": "Reports",
@@ -431,8 +503,6 @@
     "copy": "Copy",
     "share": "Share",
     "documentsLink": "Family documents",
-    "notifications": "Notifications",
-    "comingSoon": "Coming soon",
     "dangerZone": "Danger zone"
   },
   "errors": {
@@ -449,7 +519,7 @@
     "invalidCredential": "That email and password combination is not correct.",
     "weakPassword": "Choose a stronger password with at least 6 characters.",
     "network": "Couldn't connect. Check your internet connection and try again.",
-    "tooManyRequests": "Too many attempts. Please wait a little and try again.",
+    "tooManyRequests": "Too many requests. Please wait a moment before trying again.",
     "invalidEmailFirebase": "Enter a valid email address.",
     "familyCodeNotFound": "That family code was not found. Check it and try again.",
     "alreadyInFamily": "You already belong to an active family.",

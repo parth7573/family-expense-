@@ -69,6 +69,7 @@ export function friendlyError(error: unknown, t: TFunction): string {
     if (isDocumentUpload && status === 400 && message === 'Database validation failed.') {
       return `${t('documents.uploadFailed')} (HTTP ${status})`;
     }
+    if (status === 429) return t('errors.tooManyRequests');
 
     const backendMessage = messages.find(
       (item) =>
@@ -79,11 +80,9 @@ export function friendlyError(error: unknown, t: TFunction): string {
       ? t(knownKey)
       : status === 401
         ? t('errors.invalidCredential')
-        : status === 429
-          ? t('errors.tooManyRequests')
-          : status === 400
-            ? backendMessage ?? t('errors.requestInvalid')
-            : t('errors.server');
+        : status === 400
+          ? backendMessage ?? t('errors.requestInvalid')
+          : t('errors.server');
     const codeSuffix = code === undefined ? '' : `, code ${String(code)}`;
 
     return `${friendlyMessage} (HTTP ${status}${codeSuffix})`;

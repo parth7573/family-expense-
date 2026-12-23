@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import type { TFunction } from 'i18next';
-import * as Sharing from 'expo-sharing';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +26,6 @@ import {
   SectionHeader,
   SkeletonPlaceholder,
   TrendChip,
-  TextButton,
   SecondaryButton,
 } from '../components/ui';
 import { useBudget } from '../hooks/useBudget';
@@ -50,8 +48,8 @@ import {
   typography,
 } from '../theme/theme';
 import { formatPaise } from '../utils/currency';
-import { downloadMonthlyExport } from '../services/api/reports';
-import { friendlyError } from '../utils/friendlyError';
+import { useDeviceRegistration } from '../hooks/useDeviceRegistration';
+import { useNotificationCount } from '../store/NotificationCountContext';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Home'>;
 type PastelTint = 'lavender' | 'peach' | 'mint' | 'sky' | 'butter' | 'rose';
@@ -63,9 +61,8 @@ export function HomeScreen() {
   const navigation = useNavigation<Props['navigation']>();
   const { user, family } = useAuth();
   const [membersVisible, setMembersVisible] = useState(false);
-  const [exportVisible, setExportVisible] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
+  const { unreadCount } = useNotificationCount();
+  useDeviceRegistration();
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const { summary, extras, loading, error, refresh } = useDashboard(
@@ -136,13 +133,12 @@ export function HomeScreen() {
         }),
     },
     {
-      label: t('dashboard.exportAction'),
-      icon: 'export-variant' as const,
+      label: t('dashboard.notificationsAction'),
+      icon: 'bell-outline' as const,
       backgroundColor: appColors.mint,
-      onPress: () => {
-        setExportError('');
-        setExportVisible(true);
-      },
+      badge: unreadCount ? (unreadCount > 9 ? '9+' : unreadCount) : undefined,
+      onPress: () =>
+        navigation.navigate('ProfileStack', { screen: 'NotificationCenter' }),
     },
     {
       label: t('dashboard.membersAction'),
@@ -156,24 +152,6 @@ export function HomeScreen() {
   const addedToday = new Set(extras?.addedTodayUserIds ?? []);
   const miniAmount =
     summary ? formatPaise(summary.monthTotalPaise, locale) : '—';
-
-  const exportCurrentMonth = async (format: 'pdf' | 'csv') => {
-    setExporting(true);
-    setExportError('');
-    try {
-      const uri = await downloadMonthlyExport(format, currentMonth.month, currentMonth.year);
-      if (!(await Sharing.isAvailableAsync())) throw new Error(t('reports.sharingUnavailable'));
-      await Sharing.shareAsync(uri, {
-        mimeType: format === 'pdf' ? 'application/pdf' : 'text/csv',
-        dialogTitle: t(format === 'pdf' ? 'reports.downloadPdf' : 'reports.exportCsv'),
-      });
-      setExportVisible(false);
-    } catch (exportErrorValue) {
-      setExportError(friendlyError(exportErrorValue, t));
-    } finally {
-      setExporting(false);
-    }
-  };
 
   return (
     <CollapsibleHero
@@ -556,33 +534,6 @@ export function HomeScreen() {
               </View>
             ))}
             <SecondaryButton label={t('common.close')} onPress={() => setMembersVisible(false)} />
-          </Modal>
-          <Modal
-            visible={exportVisible}
-            onDismiss={() => {
-              if (!exporting) setExportVisible(false);
-            }}
-            contentContainerStyle={styles.sheet}
-          >
-            <Text style={styles.sheetTitle}>{t('reports.exportTitle')}</Text>
-            {exportError ? <Text style={styles.errorText}>{exportError}</Text> : null}
-            <PrimaryButton
-              label={t('reports.downloadPdf')}
-              icon="file-pdf-box"
-              loading={exporting}
-              disabled={exporting}
-              onPress={() => void exportCurrentMonth('pdf')}
-            />
-            <SecondaryButton
-              label={t('reports.exportCsv')}
-              disabled={exporting}
-              onPress={() => void exportCurrentMonth('csv')}
-            />
-            <TextButton
-              label={t('common.cancel')}
-              disabled={exporting}
-              onPress={() => setExportVisible(false)}
-            />
           </Modal>
         </Portal>
     </CollapsibleHero>

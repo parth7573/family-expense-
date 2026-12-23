@@ -42,6 +42,8 @@ export type ProfileStackParamList = {
   DocumentForm: { documentId?: string } | undefined;
   DocumentDetail: { documentId: string };
   Budget: { month?: number; year?: number } | undefined;
+  NotificationCenter: undefined;
+  NotificationPreferences: undefined;
 };
 
 export type RootStackParamList = {

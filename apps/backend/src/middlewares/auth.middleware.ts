@@ -13,6 +13,11 @@ const invalidCredentials = (): AppError =>
 
 export const firebaseTokenMiddleware: RequestHandler = asyncHandler(
   async (request, _response, next) => {
+    if (request.firebaseIdentity) {
+      next();
+      return;
+    }
+
     const authorization = request.header('Authorization');
     const match = authorization?.match(/^Bearer\s+(\S+)$/i);
 
@@ -26,6 +31,24 @@ export const firebaseTokenMiddleware: RequestHandler = asyncHandler(
       throw invalidCredentials();
     }
 
+    next();
+  },
+);
+
+export const identifyFirebaseTokenIfPresent: RequestHandler = asyncHandler(
+  async (request, _response, next) => {
+    const authorization = request.header('Authorization');
+    const match = authorization?.match(/^Bearer\s+(\S+)$/i);
+    if (!match) {
+      next();
+      return;
+    }
+
+    try {
+      request.firebaseIdentity = await firebaseAdminAuth.verifyIdToken(match[1]);
+    } catch {
+      // Protected routes verify invalid tokens again and return the normal auth error.
+    }
     next();
   },
 );

@@ -9,6 +9,10 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 import { generateInviteCode } from '../utils/inviteCode';
 import { runAtomic } from '../utils/mongoTransaction';
+import {
+  createForUsers,
+  notifyWithoutAffectingRequest,
+} from '../services/notifications.service';
 
 const INVITE_GENERATION_ATTEMPTS = 5;
 
@@ -160,7 +164,7 @@ export const joinFamily: RequestHandler = asyncHandler(async (request, response)
             familyId: family._id,
             userId: user._id,
             action: 'member_joined',
-            entityType: 'FamilyMember',
+            entityType: 'member',
             entityId: memberId,
             after: { role: 'member', status: 'active' },
           },
@@ -185,6 +189,19 @@ export const joinFamily: RequestHandler = asyncHandler(async (request, response)
         await FamilyMemberModel.deleteOne({ _id: memberId });
       }
     },
+  );
+
+  await notifyWithoutAffectingRequest('member joined', () =>
+    createForUsers({
+      familyId: family._id,
+      actorId: user._id,
+      type: 'member_joined',
+      category: 'members',
+      dedupeKey: `member-joined:${memberId}:${joinedAt.getTime()}`,
+      params: { member: user.displayName },
+      entityType: 'FamilyMember',
+      entityId: memberId,
+    }),
   );
 
   return sendSuccess(response, 'You joined the family.', {

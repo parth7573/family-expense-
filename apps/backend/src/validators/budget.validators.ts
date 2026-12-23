@@ -49,6 +49,18 @@ export const copyBudgetSchema = z
   })
   .strict();
 
+export const budgetPreviewSchema = z
+  .object({
+    month: monthSchema.optional(),
+    year: yearSchema.optional(),
+    amountPaise: z.number().int().safe().min(1),
+    paidBy: objectIdSchema.optional(),
+    expenseDate: z.string().datetime(),
+    excludeExpenseId: objectIdSchema.optional(),
+  })
+  .strict()
+  .refine(hasMonthAndYear, 'Provide both month and year, or neither.');
+
 export const monthlyReportQuerySchema = budgetMonthQuerySchema;
 
 export const yearlyReportQuerySchema = z

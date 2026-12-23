@@ -11,6 +11,7 @@ export interface QuickAction {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   onPress: () => void;
   backgroundColor?: string;
+  badge?: string | number;
 }
 
 interface QuickActionsCardProps {
@@ -29,17 +30,33 @@ export function QuickActionsCard({ actions, style, title, titleStyle, rightActio
           <Pressable
             key={action.label}
             accessibilityRole="button"
-            accessibilityLabel={action.label}
+            accessibilityLabel={
+              action.badge ? `${action.label}, ${action.badge}` : action.label
+            }
             onPress={action.onPress}
             style={styles.action}
           >
-            <IconCircle
-              icon={action.icon}
-              size={componentSizes.touchTarget}
-              iconSize={iconSizes.medium}
-              backgroundColor={action.backgroundColor ?? appColors.accentTint}
-            />
-            <Text style={[styles.label, titleStyle]} numberOfLines={1}>
+            <View style={styles.iconWrap}>
+              <IconCircle
+                icon={action.icon}
+                size={componentSizes.touchTarget}
+                iconSize={iconSizes.medium}
+                backgroundColor={action.backgroundColor ?? appColors.accentTint}
+              />
+              {action.badge ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText} numberOfLines={1}>
+                    {action.badge}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text
+              style={[styles.label, titleStyle]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {action.label}
             </Text>
           </Pressable>
@@ -53,5 +70,21 @@ const styles = StyleSheet.create({
   card: { paddingVertical: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.md },
   action: { flex: 1, minWidth: 0, minHeight: componentSizes.touchTarget, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  iconWrap: { position: 'relative' },
+  badge: {
+    position: 'absolute',
+    top: -spacing.xs,
+    right: -spacing.xs,
+    minWidth: spacing.lg,
+    height: spacing.lg,
+    paddingHorizontal: spacing.xs,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: appColors.danger,
+    borderWidth: 2,
+    borderColor: appColors.surface,
+  },
+  badgeText: { color: appColors.surface, fontSize: 10, lineHeight: 12, fontWeight: '700' },
   label: { color: appColors.text, fontSize: typography.caption, fontWeight: '600', textAlign: 'center' },
 });

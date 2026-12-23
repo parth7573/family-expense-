@@ -60,6 +60,7 @@ jest.mock('pdfkit', () => {
     },
   };
 });
+
 jest.mock('../models/User.model', () => ({
   UserModel: { findOne: jest.fn(), find: jest.fn(), create: jest.fn(), collection: { name: 'users' } },
 }));
@@ -75,6 +76,7 @@ jest.mock('../models/Budget.model', () => ({
 jest.mock('../models/Expense.model', () => ({
   ExpenseModel: {
     aggregate: jest.fn(),
+    create: jest.fn(),
     find: jest.fn(),
     countDocuments: jest.fn(),
     collection: { name: 'expenses' },
@@ -94,6 +96,11 @@ jest.mock('../models/AuditLog.model', () => ({
 jest.mock('../utils/mongoTransaction', () => ({
   runAtomic: jest.fn(async (operation: (session?: undefined) => Promise<unknown>) => operation()),
 }));
+jest.mock('../services/notifications.service', () => ({
+  ...jest.requireActual('../services/notifications.service'),
+  createForUsers: jest.fn(),
+  notifyBudgetThresholds: jest.fn(),
+}));
 
 import { app } from '../app';
 import { AuditLogModel } from '../models/AuditLog.model';
@@ -103,6 +110,7 @@ import { ExpenseModel } from '../models/Expense.model';
 import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { FamilyModel } from '../models/Family.model';
 import { UserModel } from '../models/User.model';
+import { createForUsers, notifyBudgetThresholds } from '../services/notifications.service';
 import { escapeCsvCell } from '../controllers/reports.controller';
 import { Types } from 'mongoose';
 import PDFDocument from 'pdfkit';
@@ -191,9 +199,76 @@ beforeEach(() => {
   mocked(ExpenseCategoryModel.find).mockResolvedValue([]);
   mocked(ExpenseCategoryModel.countDocuments).mockResolvedValue(0);
   mocked(AuditLogModel.create).mockResolvedValue([]);
+  mocked(createForUsers).mockResolvedValue(undefined);
+  mocked(notifyBudgetThresholds).mockResolvedValue(undefined);
 });
 
 describe('budgets API', () => {
+  it.each([
+    [7900, 79, 'ok'],
+    [8000, 80, 'warning'],
+    [10000, 100, 'warning'],
+    [10100, 101, 'exceeded'],
+  ])('previews total and member limits at %i paise', async (afterPaise, percentAfter, status) => {
+    const memberId = new Types.ObjectId(userA);
+    mocked(BudgetModel.findOne).mockReturnValue(queryResult({
+      ...budgetRecord(),
+      memberLimits: [{ userId: memberId, limitPaise: 10000 }],
+    }));
+    mocked(FamilyMemberModel.countDocuments).mockResolvedValue(1);
+    mocked(ExpenseModel.aggregate).mockResolvedValue([
+      { _id: memberId, spentPaise: afterPaise - 100 },
+    ]);
+
+    const response = await auth(request(app).post('/api/v1/budgets/preview').send({
+      amountPaise: 100,
+      paidBy: userA,
+      expenseDate: '2026-12-15T12:00:00.000Z',
+    }));
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.total).toMatchObject({
+      budgetPaise: 10000,
+      spentPaise: afterPaise - 100,
+      afterPaise,
+      remainingAfterPaise: 10000 - afterPaise,
+      percentAfter,
+      status,
+    });
+    expect(response.body.data.member).toMatchObject({
+      limitPaise: 10000,
+      spentPaise: afterPaise - 100,
+      afterPaise,
+      remainingAfterPaise: 10000 - afterPaise,
+      percentAfter,
+      status,
+    });
+  });
+
+  it('excludes the edited expense from preview and scopes the query to the request family', async () => {
+    const memberId = new Types.ObjectId(userA);
+    const excludeExpenseId = '64b000000000000000000099';
+    mocked(BudgetModel.findOne).mockReturnValue(queryResult(budgetRecord()));
+    mocked(FamilyMemberModel.countDocuments).mockResolvedValue(1);
+    mocked(ExpenseModel.aggregate).mockResolvedValue([{ _id: memberId, spentPaise: 1000 }]);
+    const response = await auth(request(app).post('/api/v1/budgets/preview').send({
+      amountPaise: 100,
+      paidBy: userA,
+      expenseDate: '2026-12-15T12:00:00.000Z',
+      excludeExpenseId,
+    }));
+
+    expect(response.status).toBe(200);
+    const pipeline = mocked(ExpenseModel.aggregate).mock.calls[0][0] as Array<{
+      $match?: Record<string, unknown>;
+    }>;
+    expect(pipeline[0].$match).toEqual(expect.objectContaining({
+      familyId: familyA,
+      isDeleted: false,
+      _id: { $ne: new Types.ObjectId(excludeExpenseId) },
+    }));
+  });
+
   it('scopes budget reads and spend aggregation to the authenticated family', async () => {
     mocked(BudgetModel.findOne).mockReturnValue(queryResult(budgetRecord()));
     const response = await auth(request(app).get('/api/v1/budgets?month=12&year=2026'));
@@ -485,5 +560,45 @@ describe('reports API', () => {
 
     expect(response.status).toBe(400);
     expect(ExpenseModel.aggregate).not.toHaveBeenCalled();
+  });
+});
+
+describe('expense notification failure isolation', () => {
+  it('succeeds expense creation even when notification persistence fails', async () => {
+    const categoryId = '64b000000000000000000010';
+    const category = {
+      _id: categoryId,
+      name: 'Groceries',
+      iconKey: 'cart-outline',
+      colorKey: 'mint',
+      isSystem: true,
+      isActive: true,
+    };
+    mocked(ExpenseCategoryModel.findOne).mockResolvedValue(category);
+    mocked(ExpenseModel.create).mockImplementation(async ([values]) => [{
+      ...values,
+      createdAt: new Date('2026-12-15T12:00:00.000Z'),
+      updatedAt: new Date('2026-12-15T12:00:00.000Z'),
+    }]);
+    mocked(createForUsers).mockRejectedValue(new Error('notification storage unavailable'));
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      const response = await auth(request(app).post('/api/v1/expenses').send({
+        amountPaise: 12500,
+        categoryId,
+        paymentMethod: 'cash',
+        expenseDate: '2026-12-15T12:00:00.000Z',
+      }));
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.expense.amountPaise).toBe(12500);
+      expect(logError).toHaveBeenCalledWith(
+        'Unable to create expense added notification:',
+        expect.any(Error),
+      );
+    } finally {
+      logError.mockRestore();
+    }
   });
 });

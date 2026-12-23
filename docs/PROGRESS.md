@@ -8,6 +8,7 @@
 - Phase 3: Expense categories, family-scoped expense APIs, Add Expense, transactions, detail/edit/delete
 - Phase 4: Family-scoped dashboard summaries and monthly trend, Home dashboard, History filters and grouped totals
 - Member budget limits and inclusive IST report ranges with zero-filled chart periods
+- In-app notifications, notification preferences, budget-impact previews, and scheduled document/report reminders
 
 ## Decisions
 
@@ -39,6 +40,7 @@
 - Resolved: document detail images and expense receipts open in a shared full-screen viewer; expired image URLs are refetched once.
 - Resolved: PDF uploads normalize mobile MIME/filename, copy Android `content://` files into app cache, let Axios set the multipart boundary, validate PDF magic bytes, and store as authenticated Cloudinary `raw` assets with matching signing/deletion resource types.
 - Resolved: upload failures now include safe backend diagnostics (URLs/credentials redacted); backend error codes are returned, and mobile surfaces code `4000` as a document-upload failure.
+- Resolved: notification unread-count polling is centralized, foreground/focus gated, deduplicated and backed off on 429; general API limits are keyed per authenticated identity and raised to 600 requests per 15 minutes.
 
 ## Pending (user feedback, do in UI redesign pass)
 - Home: remove duplicate charts (monthly + daily). Charts live only in Reports. Home gets: Budget card, Insight card, Expiring documents card, Recent transactions

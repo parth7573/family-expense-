@@ -51,6 +51,7 @@ const familyDocumentSchema = new Schema<FamilyDocumentRecord>(
 familyDocumentSchema.index({ familyId: 1, createdAt: -1 });
 familyDocumentSchema.index({ familyId: 1, type: 1 });
 familyDocumentSchema.index({ familyId: 1, isDeleted: 1, createdAt: -1 });
+familyDocumentSchema.index({ reminderEnabled: 1, expiryDate: 1, isDeleted: 1 });
 
 export const FamilyDocumentModel = model<FamilyDocumentRecord>(
   'FamilyDocument',

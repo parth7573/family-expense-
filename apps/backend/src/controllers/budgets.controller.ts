@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 import { Types } from 'mongoose';
 import { BudgetModel } from '../models/Budget.model';
+import { ExpenseModel } from '../models/Expense.model';
 import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { UserModel } from '../models/User.model';
 import { AuditLogModel } from '../models/AuditLog.model';
@@ -10,8 +11,14 @@ import { sendSuccess } from '../utils/apiResponse';
 import { getIstDateParts } from '../utils/istDateRange';
 import { getMonthlyAnalytics } from '../services/financialAnalytics.service';
 import {
+  createForUsers,
+  notifyWithoutAffectingRequest,
+} from '../services/notifications.service';
+import { getIstMonthRange } from '../utils/istDateRange';
+import {
   budgetMonthQuerySchema,
   copyBudgetSchema,
+  budgetPreviewSchema,
   upsertBudgetSchema,
 } from '../validators/budget.validators';
 
@@ -120,7 +127,71 @@ export const upsertBudget: RequestHandler = asyncHandler(async (request, respons
   if (!updated) throw new AppError('Budget could not be saved.', 500);
 
   await writeBudgetAudit(familyId, user._id, updated._id, before, updated, 'budget_updated');
+  await notifyWithoutAffectingRequest('budget updated', () =>
+    createForUsers({
+      familyId,
+      actorId: user._id,
+      type: 'budget_updated',
+      category: 'budget',
+      dedupeKey: `budget-updated:${updated._id}:${updated.updatedAt?.getTime() ?? Date.now()}`,
+      params: { month: updated.month, year: updated.year },
+      entityType: 'budget',
+      entityId: updated._id,
+    }),
+  );
   return sendSuccess(response, 'Budget saved.', { budget: serializeBudget(updated) });
+});
+
+export const previewBudget: RequestHandler = asyncHandler(async (request, response) => {
+  const familyId = requireFamilyId(request);
+  const input = budgetPreviewSchema.parse(request.body);
+  if (input.paidBy) await validateFamilyMembers(familyId, [input.paidBy]);
+  const expenseDateParts = getIstDateParts(input.expenseDate);
+  const month = input.month ?? expenseDateParts.month;
+  const year = input.year ?? expenseDateParts.year;
+  const { start, end } = getIstMonthRange(year, month);
+  const match: Record<string, unknown> = {
+    familyId,
+    isDeleted: false,
+    expenseDate: { $gte: start, $lt: end },
+    ...(input.excludeExpenseId ? { _id: { $ne: new Types.ObjectId(input.excludeExpenseId) } } : {}),
+  };
+  const [budget, totals] = await Promise.all([
+    BudgetModel.findOne({ familyId, month, year }).lean<BudgetRecord | null>(),
+    ExpenseModel.aggregate<{ _id: Types.ObjectId | null; spentPaise: number }>([
+      { $match: match },
+      {
+        $group: {
+          _id: '$paidBy',
+          spentPaise: { $sum: '$amountPaise' },
+        },
+      },
+    ]),
+  ]);
+  const totalSpentPaise = totals.reduce((sum, row) => sum + row.spentPaise, 0);
+  const totalAfterPaise = totalSpentPaise + input.amountPaise;
+  const totalLimit = budget?.totalBudgetPaise ?? 0;
+  const total = calculateBudgetPreviewUsage(totalLimit, totalSpentPaise, totalAfterPaise);
+  const memberLimit = input.paidBy
+    ? budget?.memberLimits?.find((limit) => limit.userId.toString() === input.paidBy)?.limitPaise
+    : undefined;
+  const memberSpent = input.paidBy
+    ? totals.find((row) => row._id?.toString() === input.paidBy)?.spentPaise ?? 0
+    : 0;
+  const memberResult = memberLimit && memberLimit > 0
+    ? calculateBudgetPreviewUsage(memberLimit, memberSpent, memberSpent + input.amountPaise)
+    : null;
+  const member = memberResult
+    ? {
+        limitPaise: memberResult.budgetPaise,
+        spentPaise: memberResult.spentPaise,
+        afterPaise: memberResult.afterPaise,
+        remainingAfterPaise: memberResult.remainingAfterPaise,
+        percentAfter: memberResult.percentAfter,
+        status: memberResult.status,
+      }
+    : null;
+  return sendSuccess(response, 'Budget preview calculated.', { total, member });
 });
 
 export const copyPreviousBudget: RequestHandler = asyncHandler(async (request, response) => {
@@ -159,6 +230,18 @@ export const copyPreviousBudget: RequestHandler = asyncHandler(async (request, r
   if (!copied) throw new AppError('The previous budget could not be copied.', 500);
 
   await writeBudgetAudit(familyId, user._id, copied._id, before, copied, 'budget_copied');
+  await notifyWithoutAffectingRequest('budget updated', () =>
+    createForUsers({
+      familyId,
+      actorId: user._id,
+      type: 'budget_updated',
+      category: 'budget',
+      dedupeKey: `budget-updated:${copied._id}:${new Types.ObjectId().toString()}`,
+      params: { month: copied.month, year: copied.year },
+      entityType: 'budget',
+      entityId: copied._id,
+    }),
+  );
   return sendSuccess(response, 'Previous budget copied.', { budget: serializeBudget(copied) });
 });
 
@@ -186,6 +269,31 @@ function calculateUsage(spentPaise: number, limitPaise: number) {
   return {
     remainingPaise: limitPaise - spentPaise,
     percentUsed,
+    status,
+  };
+}
+
+export function calculateBudgetPreviewUsage(
+  budgetPaise: number,
+  spentPaise: number,
+  afterPaise: number,
+) {
+  const percentAfter = budgetPaise > 0
+    ? Math.round((afterPaise / budgetPaise) * 1000) / 10
+    : 0;
+  const status: UsageStatus = budgetPaise <= 0
+    ? 'ok'
+    : afterPaise > budgetPaise
+      ? 'exceeded'
+      : percentAfter >= 80
+        ? 'warning'
+        : 'ok';
+  return {
+    budgetPaise,
+    spentPaise,
+    afterPaise,
+    remainingAfterPaise: budgetPaise - afterPaise,
+    percentAfter,
     status,
   };
 }

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   copyPreviousBudget,
   getBudget,
+  previewBudget,
   upsertBudget,
 } from '../controllers/budgets.controller';
 import {
@@ -14,6 +15,7 @@ import { emptyParamsSchema, emptyQuerySchema } from '../validators/auth.validato
 import {
   budgetMonthQuerySchema,
   copyBudgetSchema,
+  budgetPreviewSchema,
   upsertBudgetSchema,
 } from '../validators/budget.validators';
 
@@ -37,6 +39,15 @@ budgetsRouter.put(
     body: upsertBudgetSchema,
   }),
   upsertBudget,
+);
+budgetsRouter.post(
+  '/preview',
+  validate({
+    params: emptyParamsSchema,
+    query: emptyQuerySchema,
+    body: budgetPreviewSchema,
+  }),
+  previewBudget,
 );
 budgetsRouter.post(
   '/copy-previous',

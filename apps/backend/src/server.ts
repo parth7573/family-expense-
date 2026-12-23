@@ -2,6 +2,7 @@ import { app } from './app';
 import { connectDatabase } from './config/database';
 import { env } from './config/env';
 import mongoose from 'mongoose';
+import { startNotificationScheduler } from './services/notificationScheduler.service';
 
 async function startServer(): Promise<void> {
   try {
@@ -10,9 +11,11 @@ async function startServer(): Promise<void> {
     const server = app.listen(env.PORT, () => {
       console.info(`API listening on port ${env.PORT}.`);
     });
+    const stopNotificationScheduler = startNotificationScheduler();
 
     const shutdown = (signal: NodeJS.Signals): void => {
       console.info(`${signal} received. Closing the server.`);
+      stopNotificationScheduler();
       server.close((error) => {
         if (error) {
           console.error('Error while closing the HTTP server:', error);

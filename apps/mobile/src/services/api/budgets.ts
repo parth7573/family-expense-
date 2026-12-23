@@ -1,6 +1,6 @@
 import type { ApiResponse } from '@family-expense-manager/shared';
 import { apiClient } from './client';
-import type { BudgetSummary, FamilyBudget } from './types';
+import type { BudgetPreview, BudgetSummary, FamilyBudget } from './types';
 
 const budgetMutationListeners = new Set<() => void>();
 
@@ -43,4 +43,15 @@ export async function copyPreviousBudget(month: number, year: number): Promise<F
   if (!response.data.success) throw new Error(response.data.message);
   notifyBudgetMutation();
   return response.data.data.budget;
+}
+
+export async function previewBudgetImpact(input: {
+  amountPaise: number;
+  paidBy?: string;
+  expenseDate: string;
+  excludeExpenseId?: string;
+}): Promise<BudgetPreview> {
+  const response = await apiClient.post<ApiResponse<BudgetPreview>>('/budgets/preview', input);
+  if (!response.data.success) throw new Error(response.data.message);
+  return response.data.data;
 }

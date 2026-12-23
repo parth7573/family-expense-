@@ -14,6 +14,11 @@ import { getIstDayRange } from '../utils/istDateRange';
 import { listExpensesQuerySchema } from '../validators/expense.validators';
 import { getSignedAssetUrl, deleteCloudinaryAsset } from '../config/cloudinary';
 import { validateImageUpload, uploadMemoryFile } from '../middlewares/upload.middleware';
+import {
+  createForUsers,
+  notifyBudgetThresholds,
+  notifyWithoutAffectingRequest,
+} from '../services/notifications.service';
 
 const POPULATE_EXPENSES = [
   { path: 'categoryId', select: 'name iconKey colorKey isSystem isActive' },
@@ -93,6 +98,27 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
       await AuditLogModel.deleteOne({ _id: auditId });
       await ExpenseModel.deleteOne({ _id: expenseId, familyId });
     },
+  );
+
+  await notifyWithoutAffectingRequest('expense added', () =>
+    createForUsers({
+      familyId,
+      actorId: user._id,
+      type: 'expense_added',
+      category: 'expenses',
+      dedupeKey: `expense-added:${expenseId}`,
+      params: {
+        actor: user.displayName,
+        amountPaise: input.amountPaise,
+        title: expenseValues.title,
+        member: paidByUser.displayName,
+      },
+      entityType: 'expense',
+      entityId: expenseId,
+    }),
+  );
+  await notifyWithoutAffectingRequest('budget threshold', () =>
+    notifyBudgetThresholds(familyId, user._id, expenseDate),
   );
 
   return sendSuccess(
@@ -273,6 +299,10 @@ export const updateExpense: RequestHandler = asyncHandler(async (request, respon
     },
   );
 
+  await notifyWithoutAffectingRequest('budget threshold', () =>
+    notifyBudgetThresholds(familyId, user._id, new Date(toPlain(updated).expenseDate as string | number | Date)),
+  );
+
   return sendSuccess(response, 'Expense updated.', {
     expense: await serializeExpenseWithReceipt(updated, {
       ...(category ? { category } : {}),
@@ -328,6 +358,10 @@ export const deleteExpense: RequestHandler = asyncHandler(async (request, respon
         { $set: { isDeleted: false }, $unset: { deletedAt: 1, deletedBy: 1 } },
       );
     },
+  );
+
+  await notifyWithoutAffectingRequest('budget threshold', () =>
+    notifyBudgetThresholds(familyId, user._id, new Date(before.expenseDate as string | number | Date)),
   );
 
   return sendSuccess(response, 'Expense deleted.', {
