@@ -1,0 +1,14 @@
+.git
+.gitignore
+.expo
+node_modules
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+apps/mobile/.expo
+apps/mobile/web-build
+apps/backend/coverage

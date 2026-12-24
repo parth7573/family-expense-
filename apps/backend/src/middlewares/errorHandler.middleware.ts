@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from 'express';
 import mongoose from 'mongoose';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/AppError';
+import { env } from '../config/env';
 
 export const errorHandlerMiddleware: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) {
@@ -33,22 +34,46 @@ export const errorHandlerMiddleware: ErrorRequestHandler = (error, _request, res
     errors = [error.message];
   }
 
-  const code = errorCode(error);
+  const isProduction = env.NODE_ENV === 'production';
+  if (isProduction && statusCode >= 500) {
+    message = 'An unexpected error occurred.';
+    errors = [];
+  } else if (isProduction && error instanceof mongoose.Error.CastError) {
+    message = 'Invalid resource identifier.';
+    errors = [];
+  } else if (isProduction && error instanceof mongoose.Error.ValidationError) {
+    message = 'Request validation failed.';
+    errors = [];
+  }
+  const code = isProduction && statusCode >= 500 ? undefined : errorCode(error);
   const responseBody = {
     success: false,
     message,
     errors,
     ...(code === undefined ? {} : { code }),
   };
-  const diagnostic = redactDiagnostic({
-    method: _request.method,
-    path: _request.path,
-    statusCode,
-    error: errorDetails(error),
-    response: responseBody,
-  });
-  if (statusCode >= 500) console.error('[api] Request failed:', diagnostic);
-  else console.warn('[api] Request rejected:', diagnostic);
+  if (isProduction) {
+    const diagnostic = JSON.stringify({
+      level: statusCode >= 500 ? 'error' : 'warn',
+      event: 'http_error',
+      method: _request.method,
+      path: _request.route?.path ?? _request.path,
+      statusCode,
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    });
+    if (statusCode >= 500) console.error(diagnostic);
+    else console.warn(diagnostic);
+  } else {
+    const diagnostic = redactDiagnostic({
+      method: _request.method,
+      path: _request.path,
+      statusCode,
+      error: errorDetails(error),
+      response: responseBody,
+    });
+    if (statusCode >= 500) console.error('[api] Request failed:', diagnostic);
+    else console.warn('[api] Request rejected:', diagnostic);
+  }
 
   response.status(statusCode).json(responseBody);
 };

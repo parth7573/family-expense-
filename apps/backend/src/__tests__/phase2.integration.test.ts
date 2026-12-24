@@ -29,6 +29,29 @@ jest.mock('../models/FamilyMember.model', () => ({
     find: jest.fn(),
     exists: jest.fn(),
     countDocuments: jest.fn(),
+    updateOne: jest.fn(),
+  },
+}));
+
+jest.mock('../models/DeviceToken.model', () => ({
+  DeviceTokenModel: {
+    find: jest.fn(() => ({ lean: jest.fn().mockResolvedValue([]) })),
+    deleteMany: jest.fn(),
+    insertMany: jest.fn(),
+  },
+}));
+jest.mock('../models/Notification.model', () => ({
+  NotificationModel: {
+    find: jest.fn(() => ({ lean: jest.fn().mockResolvedValue([]) })),
+    deleteMany: jest.fn(),
+    insertMany: jest.fn(),
+  },
+}));
+jest.mock('../models/NotificationSettings.model', () => ({
+  NotificationSettingsModel: {
+    findOne: jest.fn(() => ({ lean: jest.fn().mockResolvedValue(null) })),
+    deleteOne: jest.fn(),
+    insertMany: jest.fn(),
   },
 }));
 
@@ -36,6 +59,9 @@ jest.mock('../models/AuditLog.model', () => ({
   AuditLogModel: {
     create: jest.fn(),
   },
+}));
+jest.mock('../utils/mongoTransaction', () => ({
+  runAtomic: jest.fn(async (operation: (session?: undefined) => Promise<unknown>) => operation()),
 }));
 
 import { app } from '../app';
@@ -64,6 +90,15 @@ const { FamilyMemberModel } = jest.requireMock('../models/FamilyMember.model') a
 };
 const { AuditLogModel } = jest.requireMock('../models/AuditLog.model') as {
   AuditLogModel: { create: jest.Mock };
+};
+const { DeviceTokenModel } = jest.requireMock('../models/DeviceToken.model') as {
+  DeviceTokenModel: Record<string, jest.Mock>;
+};
+const { NotificationModel } = jest.requireMock('../models/Notification.model') as {
+  NotificationModel: Record<string, jest.Mock>;
+};
+const { NotificationSettingsModel } = jest.requireMock('../models/NotificationSettings.model') as {
+  NotificationSettingsModel: Record<string, jest.Mock>;
 };
 
 const userA = {
@@ -105,6 +140,18 @@ beforeEach(() => {
 });
 
 describe('Phase 2 auth and family endpoints', () => {
+  it('serves public account-deletion and privacy information pages', async () => {
+    const deletion = await request(app).get('/account-deletion');
+    const privacy = await request(app).get('/privacy');
+
+    expect(deletion.status).toBe(200);
+    expect(deletion.headers['content-type']).toContain('text/html');
+    expect(deletion.text).toContain('Delete your GharKhata account');
+    expect(privacy.status).toBe(200);
+    expect(privacy.headers['content-type']).toContain('text/html');
+    expect(privacy.text).toContain('GharKhata privacy policy');
+  });
+
   it('creates a MongoDB user from a verified Firebase token when no profile exists', async () => {
     UserModel.findOne.mockResolvedValueOnce(null);
     UserModel.create.mockResolvedValue(userA);
@@ -191,5 +238,25 @@ describe('Phase 2 auth and family endpoints', () => {
       role: 'admin',
     });
     expect(AuditLogModel.create).not.toHaveBeenCalled();
+  });
+
+  it('deletes Firebase identity and removes device tokens and notifications on account deletion', async () => {
+    firebaseAdminAuth.deleteUser.mockResolvedValue(undefined);
+    FamilyMemberModel.findOne.mockResolvedValue(membershipA);
+    FamilyMemberModel.countDocuments.mockResolvedValue(1);
+    DeviceTokenModel.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+    NotificationModel.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
+    NotificationSettingsModel.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+
+    const response = await request(app)
+      .delete('/api/v1/users/me')
+      .set('Authorization', 'Bearer test-firebase-token')
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(firebaseAdminAuth.deleteUser).toHaveBeenCalledWith(userA.firebaseUid);
+    expect(DeviceTokenModel.deleteMany).toHaveBeenCalledWith({ userId: userA._id }, {});
+    expect(NotificationModel.deleteMany).toHaveBeenCalledWith({ userId: userA._id }, {});
+    expect(NotificationSettingsModel.deleteOne).toHaveBeenCalledWith({ userId: userA._id }, {});
   });
 });

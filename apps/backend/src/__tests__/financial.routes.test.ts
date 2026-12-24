@@ -594,8 +594,7 @@ describe('expense notification failure isolation', () => {
       expect(response.status).toBe(201);
       expect(response.body.data.expense.amountPaise).toBe(12500);
       expect(logError).toHaveBeenCalledWith(
-        'Unable to create expense added notification:',
-        expect.any(Error),
+        expect.stringContaining('"event":"notification_delivery_failed"'),
       );
     } finally {
       logError.mockRestore();

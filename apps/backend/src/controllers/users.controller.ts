@@ -6,6 +6,9 @@ import { AuditLogModel } from '../models/AuditLog.model';
 import { FamilyMemberModel } from '../models/FamilyMember.model';
 import { FamilyModel } from '../models/Family.model';
 import { UserModel } from '../models/User.model';
+import { DeviceTokenModel } from '../models/DeviceToken.model';
+import { NotificationModel } from '../models/Notification.model';
+import { NotificationSettingsModel } from '../models/NotificationSettings.model';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -97,6 +100,11 @@ export const deleteMyAccount: RequestHandler = asyncHandler(async (request, resp
   const auditId = membership && family ? new Types.ObjectId() : null;
   const anonymizedUid = `deleted-${randomUUID()}`;
   let familyWasDeleted = false;
+  const [deviceTokens, notifications, notificationSettings] = await Promise.all([
+    DeviceTokenModel.find({ userId: user._id }).lean(),
+    NotificationModel.find({ userId: user._id }).lean(),
+    NotificationSettingsModel.findOne({ userId: user._id }).lean(),
+  ]);
 
   await runAtomic(
     async (session) => {
@@ -125,6 +133,9 @@ export const deleteMyAccount: RequestHandler = asyncHandler(async (request, resp
         },
         options,
       );
+      await DeviceTokenModel.deleteMany({ userId: user._id }, options);
+      await NotificationModel.deleteMany({ userId: user._id }, options);
+      await NotificationSettingsModel.deleteOne({ userId: user._id }, options);
       if (membership && family && auditId) {
         await AuditLogModel.create(
           [
@@ -166,6 +177,9 @@ export const deleteMyAccount: RequestHandler = asyncHandler(async (request, resp
         familyWasDeleted,
         originalUser,
         auditId,
+        deviceTokens,
+        notifications,
+        notificationSettings,
       });
       throw new AppError('Could not delete the Firebase account. Please try again.', 502);
     }
@@ -189,9 +203,9 @@ function isFirebaseUserMissing(error: unknown): boolean {
 }
 
 async function rollbackAccountDeletion(input: {
-  userId: unknown;
-  membershipId?: unknown;
-  familyId?: unknown;
+  userId: Types.ObjectId | string;
+  membershipId?: Types.ObjectId | string;
+  familyId?: Types.ObjectId | string;
   familyWasDeleted: boolean;
   originalUser: {
     firebaseUid: string;
@@ -202,22 +216,44 @@ async function rollbackAccountDeletion(input: {
     language: 'en' | 'hi' | 'gu';
     isActive: boolean;
   };
-  auditId: unknown;
+  auditId: Types.ObjectId | string | null;
+  deviceTokens: Array<Record<string, unknown>>;
+  notifications: Array<Record<string, unknown>>;
+  notificationSettings: Record<string, unknown> | null;
 }): Promise<void> {
   try {
+    const userId = new Types.ObjectId(input.userId.toString());
+    const membershipId = input.membershipId
+      ? new Types.ObjectId(input.membershipId.toString())
+      : undefined;
+    const familyId = input.familyId
+      ? new Types.ObjectId(input.familyId.toString())
+      : undefined;
     if (input.membershipId) {
       await FamilyMemberModel.updateOne(
-        { _id: input.membershipId },
+        { _id: membershipId },
         { $set: { status: 'active' } },
       );
     }
     if (input.familyId && input.familyWasDeleted) {
-      await FamilyModel.updateOne({ _id: input.familyId }, { $set: { isDeleted: false } });
+      await FamilyModel.updateOne({ _id: familyId }, { $set: { isDeleted: false } });
     }
-    await UserModel.updateOne({ _id: input.userId }, { $set: input.originalUser });
-    if (input.auditId) await AuditLogModel.deleteOne({ _id: input.auditId });
+    await UserModel.updateOne({ _id: userId }, { $set: input.originalUser });
+    if (input.auditId) await AuditLogModel.deleteOne({ _id: new Types.ObjectId(input.auditId.toString()) });
+    await DeviceTokenModel.deleteMany({ userId });
+    await NotificationModel.deleteMany({ userId });
+    await NotificationSettingsModel.deleteOne({ userId });
+    if (input.deviceTokens.length) await DeviceTokenModel.insertMany(input.deviceTokens);
+    if (input.notifications.length) await NotificationModel.insertMany(input.notifications);
+    if (input.notificationSettings) {
+      await NotificationSettingsModel.insertMany([input.notificationSettings]);
+    }
   } catch (error) {
-    console.error('Unable to roll back account deletion after Firebase failure:', error);
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'account_deletion_rollback_failed',
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    }));
     throw new AppError(
       'Account deletion needs support because cleanup did not complete. Please contact support.',
       500,

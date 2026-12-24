@@ -8,6 +8,9 @@ import {
   type NotificationPreferences,
 } from '../models/NotificationSettings.model';
 import { NotificationModel } from '../models/Notification.model';
+import { DeviceTokenModel } from '../models/DeviceToken.model';
+import { firebaseAdminMessaging } from '../config/firebase';
+import { env } from '../config/env';
 import { getMonthlyAnalytics } from './financialAnalytics.service';
 import { getIstDateParts } from '../utils/istDateRange';
 
@@ -104,6 +107,8 @@ export async function createForUsers(event: NotificationEvent): Promise<void> {
       titleKey: `notifications.items.${typeKey}.title`,
       bodyKey: `notifications.items.${typeKey}.body`,
       params: event.params ?? {},
+      entityType: event.entityType ?? '',
+      entityId: event.entityId ? String(event.entityId) : '',
     });
   }
 }
@@ -115,7 +120,12 @@ export async function notifyWithoutAffectingRequest(
   try {
     await operation();
   } catch (error) {
-    console.error(`Unable to create ${label} notification:`, error);
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'notification_delivery_failed',
+      notification: label,
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    }));
   }
 }
 
@@ -123,10 +133,38 @@ export async function sendPush(
   userIds: string[],
   payload: Record<string, unknown>,
 ): Promise<void> {
-  void userIds;
-  void payload;
-  // TODO: Send this payload through FCM when push delivery is implemented.
-  return;
+  if (!env.PUSH_ENABLED || userIds.length === 0) return;
+
+  const registrations = await DeviceTokenModel.find({
+    userId: { $in: userIds.map((id) => new Types.ObjectId(id)) },
+  }).select('token').lean();
+  for (let offset = 0; offset < registrations.length; offset += 500) {
+    const tokens = registrations.slice(offset, offset + 500).map(({ token }) => token);
+    if (!tokens.length) continue;
+
+    const result = await firebaseAdminMessaging.sendEachForMulticast({
+      tokens,
+      notification: {
+        title: 'GharKhata',
+        body: 'You have a new family update.',
+      },
+      data: Object.fromEntries(
+        Object.entries(payload).map(([key, value]) => [
+          key,
+          typeof value === 'string' ? value : JSON.stringify(value),
+        ]),
+      ),
+    });
+    const invalidTokens = result.responses.flatMap((response, index) =>
+      response.error?.code === 'messaging/registration-token-not-registered' ||
+      response.error?.code === 'messaging/invalid-registration-token'
+        ? [tokens[index]]
+        : [],
+    );
+    if (invalidTokens.length) {
+      await DeviceTokenModel.deleteMany({ token: { $in: invalidTokens } });
+    }
+  }
 }
 
 export async function notifyBudgetThresholds(

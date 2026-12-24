@@ -1,5 +1,6 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import { env } from './env';
 
 const firebaseApp =
@@ -13,3 +14,4 @@ const firebaseApp =
   });
 
 export const firebaseAdminAuth = getAuth(firebaseApp);
+export const firebaseAdminMessaging = getMessaging(firebaseApp);

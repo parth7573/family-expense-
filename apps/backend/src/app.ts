@@ -19,11 +19,12 @@ import { budgetsRouter } from './routes/budgets.routes';
 import { reportsRouter } from './routes/reports.routes';
 import { usersRouter } from './routes/users.routes';
 import { notificationsRouter } from './routes/notifications.routes';
+import { publicPagesRouter } from './routes/publicPages.routes';
 
 export const app = express();
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', env.TRUST_PROXY);
 app.use(helmet());
 app.use(
   cors({
@@ -40,6 +41,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(mongoSanitize());
 app.use(requestLoggerMiddleware);
 
+app.use('/', publicPagesRouter);
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/users', usersRouter);

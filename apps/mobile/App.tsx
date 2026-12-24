@@ -2,17 +2,29 @@ import {
   NavigationContainer,
   useNavigationContainerRef,
   type NavigationState,
+  type NavigationContainerRef,
   type PartialState,
 } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
+import * as Notifications from 'expo-notifications';
+import messaging from '@react-native-firebase/messaging';
 import './src/i18n';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import type { RootStackParamList } from './src/navigation/types';
 import { AuthProvider } from './src/store/AuthContext';
 import { NotificationCountProvider } from './src/store/NotificationCountContext';
 import { appTheme } from './src/theme/theme';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
 
 export default function App() {
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
@@ -33,11 +45,106 @@ export default function App() {
           >
             <StatusBar style="dark" />
             <RootNavigator />
+            <PushNotificationNavigation navigationRef={navigationRef} />
           </NavigationContainer>
         </NotificationCountProvider>
       </AuthProvider>
     </PaperProvider>
   );
+}
+
+function PushNotificationNavigation({
+  navigationRef,
+}: {
+  navigationRef: NavigationContainerRef<RootStackParamList>;
+}) {
+  const handleResponse = useCallback(
+    (response: Notifications.NotificationResponse) => {
+      navigateFromNotificationData(
+        response.notification.request.content.data,
+        navigationRef,
+      );
+    },
+    [navigationRef],
+  );
+  const handleFirebaseNotification = useCallback(
+    (data: Record<string, string> | undefined) => {
+      navigateFromNotificationData(data, navigationRef);
+    },
+    [navigationRef],
+  );
+
+  useEffect(() => {
+    const expoSubscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    const unsubscribeOpened = messaging().onNotificationOpenedApp((remoteMessage) => {
+      handleFirebaseNotification(remoteMessage.data);
+    });
+    const unsubscribeForeground = messaging().onMessage(async (remoteMessage) => {
+      try {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: remoteMessage.notification?.title ?? 'GharKhata',
+            body: remoteMessage.notification?.body ?? '',
+            data: remoteMessage.data ?? {},
+          },
+          trigger: null,
+        });
+      } catch {
+        console.warn('Could not display a foreground notification.');
+      }
+    });
+    void messaging()
+      .getInitialNotification()
+      .then((remoteMessage) => {
+        if (remoteMessage) handleFirebaseNotification(remoteMessage.data);
+      });
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) handleResponse(response);
+    });
+    return () => {
+      expoSubscription.remove();
+      unsubscribeOpened();
+      unsubscribeForeground();
+    };
+  }, [handleFirebaseNotification, handleResponse]);
+
+  return null;
+}
+
+function navigateFromNotificationData(
+  data: Record<string, unknown> | undefined,
+  navigationRef: NavigationContainerRef<RootStackParamList>,
+): void {
+  const entityType = typeof data?.entityType === 'string' ? data.entityType : '';
+  const entityId = typeof data?.entityId === 'string' ? data.entityId : '';
+  if (entityType === 'expense' && entityId) {
+    navigationRef.navigate('Main', {
+      screen: 'TransactionsStack',
+      params: { screen: 'ExpenseDetail', params: { expenseId: entityId } },
+    });
+  } else if (entityType === 'document' && entityId) {
+    navigationRef.navigate('Main', {
+      screen: 'ProfileStack',
+      params: { screen: 'DocumentDetail', params: { documentId: entityId } },
+    });
+  } else if (entityType === 'budget') {
+    navigationRef.navigate('Main', {
+      screen: 'ProfileStack',
+      params: { screen: 'Budget' },
+    });
+  } else if (entityType === 'report') {
+    navigationRef.navigate('Main', { screen: 'Reports' });
+  } else if (entityType === 'member' || entityType === 'family') {
+    navigationRef.navigate('Main', {
+      screen: 'ProfileStack',
+      params: { screen: 'ProfileHome' },
+    });
+  } else {
+    navigationRef.navigate('Main', {
+      screen: 'ProfileStack',
+      params: { screen: 'NotificationCenter' },
+    });
+  }
 }
 
 function getActiveRouteName(

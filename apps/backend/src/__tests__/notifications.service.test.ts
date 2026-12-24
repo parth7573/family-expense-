@@ -11,6 +11,9 @@ import { NotificationModel } from '../models/Notification.model';
 import { BudgetModel } from '../models/Budget.model';
 import { UserModel } from '../models/User.model';
 import { getMonthlyAnalytics } from '../services/financialAnalytics.service';
+import { DeviceTokenModel } from '../models/DeviceToken.model';
+import { firebaseAdminMessaging } from '../config/firebase';
+import { env } from '../config/env';
 
 jest.mock('../models/FamilyMember.model', () => ({
   FamilyMemberModel: { find: jest.fn() },
@@ -34,6 +37,12 @@ jest.mock('../models/Budget.model', () => ({
 jest.mock('../models/User.model', () => ({
   UserModel: { find: jest.fn() },
 }));
+jest.mock('../models/DeviceToken.model', () => ({
+  DeviceTokenModel: { find: jest.fn(), deleteMany: jest.fn() },
+}));
+jest.mock('../config/firebase', () => ({
+  firebaseAdminMessaging: { sendEachForMulticast: jest.fn() },
+}));
 jest.mock('../services/financialAnalytics.service', () => ({
   getMonthlyAnalytics: jest.fn(),
 }));
@@ -44,6 +53,9 @@ const mockInsertMany = NotificationModel.insertMany as jest.Mock;
 const mockBudgetFindOne = BudgetModel.findOne as jest.Mock;
 const mockUserFind = UserModel.find as jest.Mock;
 const mockMonthlyAnalytics = getMonthlyAnalytics as jest.Mock;
+const mockDeviceFind = DeviceTokenModel.find as jest.Mock;
+const mockDeleteTokens = DeviceTokenModel.deleteMany as jest.Mock;
+const mockSendMulticast = firebaseAdminMessaging.sendEachForMulticast as jest.Mock;
 
 function queryResult<T>(value: T) {
   return { select: () => ({ lean: async () => value }) };
@@ -62,6 +74,7 @@ describe('notification delivery', () => {
       preferences: { expenses: false },
     }] });
     mockInsertMany.mockResolvedValue([]);
+    mockDeleteTokens.mockResolvedValue({ deletedCount: 0 });
   });
 
   it('excludes the actor, respects category preferences, and persists translation keys and dedupe key', async () => {
@@ -97,8 +110,47 @@ describe('notification delivery', () => {
     await expect(notifyWithoutAffectingRequest('expense added', async () => {
       throw error;
     })).resolves.toBeUndefined();
-    expect(logError).toHaveBeenCalledWith('Unable to create expense added notification:', error);
+    expect(logError).toHaveBeenCalledWith(expect.stringContaining('"event":"notification_delivery_failed"'));
+    expect(logError).not.toHaveBeenCalledWith(expect.anything(), error);
     logError.mockRestore();
+  });
+
+  it('sends FCM pushes to registered tokens and removes invalid registrations', async () => {
+    const previousPushEnabled = env.PUSH_ENABLED;
+    env.PUSH_ENABLED = true;
+    mockDeviceFind.mockReturnValue({
+      select: () => ({
+        lean: async () => [{ token: 'valid-fcm-token' }, { token: 'expired-fcm-token' }],
+      }),
+    });
+    mockSendMulticast.mockResolvedValue({
+      responses: [
+        { success: true },
+        { success: false, error: { code: 'messaging/registration-token-not-registered' } },
+      ],
+    });
+
+    try {
+      const { sendPush } = await import('../services/notifications.service');
+      await sendPush(['000000000000000000000002'], {
+        type: 'expense_added',
+        entityType: 'expense',
+        entityId: '200000000000000000000001',
+      });
+
+      expect(mockDeviceFind).toHaveBeenCalledWith({
+        userId: { $in: [new Types.ObjectId('000000000000000000000002')] },
+      });
+      expect(mockSendMulticast).toHaveBeenCalledWith(expect.objectContaining({
+        tokens: ['valid-fcm-token', 'expired-fcm-token'],
+        data: expect.objectContaining({ entityType: 'expense' }),
+      }));
+      expect(mockDeleteTokens).toHaveBeenCalledWith({
+        token: { $in: ['expired-fcm-token'] },
+      });
+    } finally {
+      env.PUSH_ENABLED = previousPushEnabled;
+    }
   });
 
   it('dedupes already-created notification rows without failing a repeated trigger', async () => {

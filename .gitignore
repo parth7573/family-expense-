@@ -8,6 +8,8 @@ web-build/
 .env
 .env.*
 !.env.example
+apps/mobile/google-services.json
+apps/mobile/GoogleService-Info.plist
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
