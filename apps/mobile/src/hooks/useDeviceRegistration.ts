@@ -1,16 +1,21 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
-import messaging from '@react-native-firebase/messaging';
 import { registerNotificationDevice } from '../services/api/notifications';
 
 export function useDeviceRegistration(): void {
   useEffect(() => {
-    if (!Device.isDevice || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
+    if (
+      !Device.isDevice ||
+      Constants.executionEnvironment === 'storeClient' ||
+      Constants.appOwnership === 'expo'
+    ) {
       return;
     }
+    const messaging = loadFirebaseMessaging();
+    if (!messaging) return;
 
     let active = true;
     let unsubscribeTokenRefresh: (() => void) | undefined;
@@ -55,4 +60,29 @@ export function useDeviceRegistration(): void {
       unsubscribeTokenRefresh?.();
     };
   }, []);
+}
+
+type FirebaseMessaging = {
+  getToken: () => Promise<string>;
+  onTokenRefresh: (listener: (token: string) => void) => () => void;
+};
+
+function loadFirebaseMessaging(): (() => FirebaseMessaging) | null {
+  if (
+    Constants.executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo'
+  ) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('@react-native-firebase/app');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const messagingModule = require('@react-native-firebase/messaging') as
+      | { default?: () => FirebaseMessaging }
+      | (() => FirebaseMessaging);
+    return typeof messagingModule === 'function' ? messagingModule : messagingModule.default ?? null;
+  } catch {
+    return null;
+  }
 }

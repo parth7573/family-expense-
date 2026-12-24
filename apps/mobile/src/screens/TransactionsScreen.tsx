@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.accentTint,
   },
   listContent: { gap: spacing.lg, paddingBottom: spacing.xl },
-  emptyListContent: { flexGrow: 1, justifyContent: 'center' },
+  emptyListContent: { flexGrow: 1 },
   dayGroup: { gap: spacing.sm },
   dayHeader: {
     minHeight: componentSizes.buttonHeight,

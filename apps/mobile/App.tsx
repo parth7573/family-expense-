@@ -6,10 +6,10 @@ import {
   type PartialState,
 } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
+import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
 import * as Notifications from 'expo-notifications';
-import messaging from '@react-native-firebase/messaging';
 import './src/i18n';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import type { RootStackParamList } from './src/navigation/types';
@@ -76,6 +76,10 @@ function PushNotificationNavigation({
 
   useEffect(() => {
     const expoSubscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    const messaging = loadFirebaseMessaging();
+    if (!messaging) {
+      return () => expoSubscription.remove();
+    }
     const unsubscribeOpened = messaging().onNotificationOpenedApp((remoteMessage) => {
       handleFirebaseNotification(remoteMessage.data);
     });
@@ -109,6 +113,40 @@ function PushNotificationNavigation({
   }, [handleFirebaseNotification, handleResponse]);
 
   return null;
+}
+
+type FirebaseMessaging = {
+  onNotificationOpenedApp: (listener: (message: { data?: Record<string, string> }) => void) => () => void;
+  onMessage: (
+    listener: (message: {
+      notification?: { title?: string; body?: string };
+      data?: Record<string, string>;
+    }) => Promise<void> | void,
+  ) => () => void;
+  getInitialNotification: () => Promise<{
+    notification?: { title?: string; body?: string };
+    data?: Record<string, string>;
+  } | null>;
+};
+
+function loadFirebaseMessaging(): (() => FirebaseMessaging) | null {
+  if (
+    Constants.executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo'
+  ) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('@react-native-firebase/app');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const messagingModule = require('@react-native-firebase/messaging') as
+      | { default?: () => FirebaseMessaging }
+      | (() => FirebaseMessaging);
+    return typeof messagingModule === 'function' ? messagingModule : messagingModule.default ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function navigateFromNotificationData(

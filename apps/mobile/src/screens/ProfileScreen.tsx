@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Alert, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   IconButton,
@@ -18,14 +18,13 @@ import {
   AppCard,
   AppTextInput,
   Avatar,
+  CollapsibleHero,
   CompactHero,
-  CompactHeroBody,
   EmptyState,
   IconCircle,
   ListRow,
   PrimaryButton,
   RoleBadge,
-  ScreenContainer,
   SectionTitle,
   SecondaryButton,
   TextButton,
@@ -233,21 +232,20 @@ export function ProfileScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        profile={{
-          name: user?.name ?? t('app.profile'),
-          email: user?.email ?? '',
-          familyName: family?.family.name,
-          imageUri: user?.profileImage,
-        }}
-      />
-      <CompactHeroBody>
-        <ScrollView
-          style={styles.profileScroll}
-          contentContainerStyle={styles.profileContent}
-          keyboardShouldPersistTaps="handled"
-        >
+    <CollapsibleHero
+      miniTitle={user?.name ?? t('app.profile')}
+      hero={
+        <CompactHero
+          profile={{
+            name: user?.name ?? t('app.profile'),
+            email: user?.email ?? '',
+            familyName: family?.family.name,
+            imageUri: user?.profileImage,
+          }}
+        />
+      }
+    >
+      <View style={styles.profileContent}>
         {family ? (
           <AppCard>
             <View style={styles.familyHeading}>
@@ -440,7 +438,7 @@ export function ProfileScreen({ navigation }: Props) {
           />
         </AppCard>
 
-        <AppCard title={t('profile.dangerZone')}>
+        <AppCard>
           <TextButton
             label={t('profile.logout')}
             onPress={confirmLogout}
@@ -530,9 +528,8 @@ export function ProfileScreen({ navigation }: Props) {
             </View>
           </Modal>
         </Portal>
-        </ScrollView>
-      </CompactHeroBody>
-    </ScreenContainer>
+      </View>
+    </CollapsibleHero>
   );
 }
 
@@ -549,10 +546,8 @@ function languageName(language: Language, translate: (key: string) => string): s
 }
 
 const styles = StyleSheet.create({
-  profileScroll: { flex: 1 },
   profileContent: {
     gap: spacing.md,
-    paddingHorizontal: spacing.screen,
     paddingBottom: spacing.xxl,
   },
   familyHeading: {
