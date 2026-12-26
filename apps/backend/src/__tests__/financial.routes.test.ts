@@ -533,7 +533,7 @@ describe('reports API', () => {
     expect(response.body.length).toBeGreaterThan(0);
     expect(mockPdf.fontNames).toContain('NotoSans');
     expect(mockPdf.textValues).toContain('Summary');
-    expect(mockPdf.textValues[0]).toContain('Monthly expense report');
+    expect(mockPdf.textValues[0]).toContain('Spendoc monthly expense report');
     expect(existsSync).toHaveBeenCalledTimes(1);
     expect(existsSync).toHaveBeenCalledWith(expect.stringMatching(/NotoSans-Regular\.ttf$/));
   });

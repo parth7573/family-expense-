@@ -191,7 +191,7 @@ export const exportMonthlyCsv: RequestHandler = asyncHandler(async (request, res
   ]
     .map((record) => record.map(escapeCsvCell).join(','))
     .join('\r\n')}`;
-  const filename = `monthly-report-${year}-${month.toString().padStart(2, '0')}.csv`;
+  const filename = `spendoc-monthly-report-${year}-${month.toString().padStart(2, '0')}.csv`;
 
   return response
     .status(200)
@@ -222,7 +222,7 @@ export const exportMonthlyPdf: RequestHandler = asyncHandler(async (request, res
     year,
     fontPath,
   );
-  const filename = `monthly-report-${year}-${month.toString().padStart(2, '0')}.pdf`;
+  const filename = `spendoc-monthly-report-${year}-${month.toString().padStart(2, '0')}.pdf`;
   return response
     .status(200)
     .type('application/pdf')
@@ -474,7 +474,7 @@ async function generateMonthlyPdf(
 
     if (fontPath) pdf.registerFont('NotoSans', fontPath);
     pdf.font(fontPath ? 'NotoSans' : 'Helvetica').fontSize(18).text(
-      `Monthly expense report - ${familyName} - ${monthName(month, year)}`,
+      `Spendoc monthly expense report - ${familyName} - ${monthName(month, year)}`,
       { continued: false },
     );
     pdf.moveDown(0.7);

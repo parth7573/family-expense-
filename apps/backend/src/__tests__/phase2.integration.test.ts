@@ -146,10 +146,10 @@ describe('Phase 2 auth and family endpoints', () => {
 
     expect(deletion.status).toBe(200);
     expect(deletion.headers['content-type']).toContain('text/html');
-    expect(deletion.text).toContain('Delete your GharKhata account');
+    expect(deletion.text).toContain('Delete your Spendoc account');
     expect(privacy.status).toBe(200);
     expect(privacy.headers['content-type']).toContain('text/html');
-    expect(privacy.text).toContain('GharKhata privacy policy');
+    expect(privacy.text).toContain('Spendoc privacy policy');
   });
 
   it('creates a MongoDB user from a verified Firebase token when no profile exists', async () => {

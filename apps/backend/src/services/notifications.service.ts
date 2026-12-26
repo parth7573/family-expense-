@@ -145,7 +145,7 @@ export async function sendPush(
     const result = await firebaseAdminMessaging.sendEachForMulticast({
       tokens,
       notification: {
-        title: 'GharKhata',
+        title: 'Spendoc',
         body: 'You have a new family update.',
       },
       data: Object.fromEntries(

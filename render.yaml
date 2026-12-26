@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: gharkhata-api
+    name: spendoc-api
     runtime: docker
     plan: starter
     dockerfilePath: ./apps/backend/Dockerfile

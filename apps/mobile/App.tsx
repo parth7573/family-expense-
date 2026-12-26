@@ -87,7 +87,7 @@ function PushNotificationNavigation({
       try {
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: remoteMessage.notification?.title ?? 'GharKhata',
+            title: remoteMessage.notification?.title ?? 'Spendoc',
             body: remoteMessage.notification?.body ?? '',
             data: remoteMessage.data ?? {},
           },

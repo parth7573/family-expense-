@@ -52,7 +52,7 @@ export function CompactHero(props: CompactHeroProps) {
         {props.profile ? (
           <View style={[styles.profileContent, { paddingTop: insets.top }]}>
             <View style={styles.profileRow}>
-              <Logo size={64} imageUri={props.profile.imageUri} />
+              <Logo size={64} />
               <View style={styles.profileCopy}>
                 <Text style={styles.profileName} numberOfLines={1} adjustsFontSizeToFit>
                   {props.profile.name}

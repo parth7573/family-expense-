@@ -1,6 +1,6 @@
 import { Image, StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
-import { appColors, radii, typography } from '../../theme/theme';
+import { appColors, radii } from '../../theme/theme';
+import spendocIcon from '../../../assets/icon.png';
 
 interface LogoProps {
   size?: number;
@@ -10,17 +10,17 @@ interface LogoProps {
 export function Logo({ size = 44, imageUri }: LogoProps) {
   return (
     <View
-      accessibilityLabel="GharKhata"
+      accessibilityLabel="Spendoc"
       style={[
         styles.logo,
         { width: size, height: size, borderRadius: radii.pill },
       ]}
     >
-      {imageUri ? (
-        <Image source={{ uri: imageUri }} style={styles.image} />
-      ) : (
-        <Text style={[styles.initial, { fontSize: Math.round(size * 0.52) }]}>G</Text>
-      )}
+      <Image
+        source={imageUri ? { uri: imageUri } : spendocIcon}
+        style={styles.image}
+        resizeMode="contain"
+      />
     </View>
   );
 }
@@ -33,5 +33,4 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
   },
   image: { width: '100%', height: '100%' },
-  initial: { color: appColors.primary, fontWeight: '800', lineHeight: typography.heading + 4 },
 });

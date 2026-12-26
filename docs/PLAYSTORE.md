@@ -38,8 +38,8 @@ Replace the named files in place, keeping transparent padding/safe zones for ada
 
 ## Firebase Console and EAS FCM setup
 
-1. In Firebase Console, open the production project and add an Android app with package name `com.gharkhata.app`. Download that app's `google-services.json` and supply it as the EAS file variable `GOOGLE_SERVICES_JSON` (local development path: `apps/mobile/google-services.json`). The Expo config plugin consumes this file; it is ignored by Git.
-2. Add the iOS app with bundle ID `com.gharkhata.app`. Download `GoogleService-Info.plist` and supply it as the EAS file variable `GOOGLE_SERVICE_INFO_PLIST` (local development path: `apps/mobile/GoogleService-Info.plist`).
+1. In Firebase Console, open the production project and add an Android app with package name `com.spendoc.app`. Download that app's `google-services.json` and supply it as the EAS file variable `GOOGLE_SERVICES_JSON` (local development path: `apps/mobile/google-services.json`). The Expo config plugin consumes this file; it is ignored by Git.
+2. Add the iOS app with bundle ID `com.spendoc.app`. Download `GoogleService-Info.plist` and supply it as the EAS file variable `GOOGLE_SERVICE_INFO_PLIST` (local development path: `apps/mobile/GoogleService-Info.plist`).
 3. In Firebase Console > Project settings > Cloud Messaging, configure credentials for the registered apps. For iOS, upload an APNs authentication key (or valid APNs certificates) and enable Push Notifications capability through the EAS iOS build credentials. For Android, ensure Firebase Cloud Messaging is enabled for the project.
 4. Create a Firebase service account for the backend. Put `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` only in Render's secret environment. The backend sends FCM only when `PUSH_ENABLED` is true.
 5. Add the mobile client environment names listed in `DEPLOY.md` to the relevant EAS environments. The API URL and `EXPO_PUBLIC_FIREBASE_*` client values are public configuration; do not put the Admin SDK private key in EAS/mobile.
@@ -54,7 +54,7 @@ This project uses Firebase Admin FCM registration tokens, not Expo Push Service 
 **Short description:** Family expenses, budgets, reports and documents in one place.
 
 **Full description:**  
-GharKhata helps your family keep everyday money organized together.
+Spendoc helps your family keep everyday money organized together.
 
 - Add expenses, choose who paid, and review shared family spending.
 - Set a monthly family budget and member limits.
@@ -70,7 +70,7 @@ Sign in to create a family or join one with an invite code. Family information i
 **संक्षिप्त विवरण:** परिवार के खर्च, बजट, रिपोर्ट और दस्तावेज़ एक ही जगह पर।
 
 **पूरा विवरण:**  
-GharKhata पूरे परिवार के रोज़मर्रा के खर्चों को साथ में व्यवस्थित रखने में मदद करता है।
+Spendoc पूरे परिवार के रोज़मर्रा के खर्चों को साथ में व्यवस्थित रखने में मदद करता है।
 
 - खर्च जोड़ें, भुगतान करने वाले सदस्य को चुनें और परिवार का कुल खर्च देखें।
 - मासिक पारिवारिक बजट और सदस्य-वार सीमाएँ तय करें।
@@ -86,7 +86,7 @@ GharKhata पूरे परिवार के रोज़मर्रा क
 **ટૂંકું વર્ણન:** પરિવારના ખર્ચ, બજેટ, અહેવાલ અને દસ્તાવેજો એક જ જગ્યાએ.
 
 **પૂર્ણ વર્ણન:**  
-GharKhata તમારા પરિવારના રોજિંદા ખર્ચને સાથે મળીને ગોઠવવામાં મદદ કરે છે.
+Spendoc તમારા પરિવારના રોજિંદા ખર્ચને સાથે મળીને ગોઠવવામાં મદદ કરે છે.
 
 - ખર્ચ ઉમેરો, કોણે ચૂકવ્યું તે પસંદ કરો અને પરિવારનો કુલ ખર્ચ જુઓ.
 - માસિક પરિવાર બજેટ અને સભ્ય મુજબની મર્યાદા નક્કી કરો.

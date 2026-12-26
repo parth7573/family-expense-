@@ -1,22 +1,23 @@
 {
   "expo": {
-    "name": "GharKhata",
-    "slug": "gharkhata",
+    "name": "Spendoc",
+    "slug": "spendoc",
+    "scheme": "spendoc",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F8F7"
+      "backgroundColor": "#FFFFFF"
     },
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.gharkhata.app",
+      "bundleIdentifier": "com.spendoc.app",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.gharkhata.app",
+      "package": "com.spendoc.app",
       "versionCode": 1,
       "permissions": [
         "android.permission.CAMERA",
@@ -31,9 +32,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
@@ -46,8 +46,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow GharKhata to choose images for family documents and expense receipts.",
-          "cameraPermission": "Allow GharKhata to take photos of family documents and expense receipts.",
+          "photosPermission": "Allow Spendoc to choose images for family documents and expense receipts.",
+          "cameraPermission": "Allow Spendoc to take photos of family documents and expense receipts.",
           "microphonePermission": false
         }
       ],
