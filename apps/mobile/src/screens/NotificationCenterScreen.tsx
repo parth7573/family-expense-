@@ -302,10 +302,20 @@ function relativeTime(value: string, language: string, translate: (key: string) 
   const hours = Math.floor(milliseconds / 3_600_000);
   if (hours < 1) return translate('notifications.justNow');
   if (hours < 24) {
-    return new Intl.RelativeTimeFormat(localeFor(language), { numeric: 'auto' }).format(-hours, 'hour');
+    if (typeof Intl.RelativeTimeFormat === 'function') {
+      return new Intl.RelativeTimeFormat(localeFor(language), { numeric: 'auto' }).format(-hours, 'hour');
+    }
+    if (language === 'hi') return `${hours} घंटे पहले`;
+    if (language === 'gu') return `${hours} કલાક પહેલાં`;
+    return `${hours} hour${hours === 1 ? '' : 's'} ago`;
   }
   const days = Math.floor(hours / 24);
-  return new Intl.RelativeTimeFormat(localeFor(language), { numeric: 'auto' }).format(-days, 'day');
+  if (typeof Intl.RelativeTimeFormat === 'function') {
+    return new Intl.RelativeTimeFormat(localeFor(language), { numeric: 'auto' }).format(-days, 'day');
+  }
+  if (language === 'hi') return `${days} दिन पहले`;
+  if (language === 'gu') return `${days} દિવસ પહેલાં`;
+  return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
 function localeFor(language: string): string {

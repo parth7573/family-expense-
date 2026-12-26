@@ -1,19 +1,14 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { registerNotificationDevice } from '../services/api/notifications';
 
 export function useDeviceRegistration(): void {
   useEffect(() => {
-    if (
-      !Device.isDevice ||
-      Constants.executionEnvironment === 'storeClient' ||
-      Constants.appOwnership === 'expo'
-    ) {
-      return;
-    }
+    if (!Device.isDevice || isExpoGo()) return;
+    const notifications = loadExpoNotifications();
+    if (!notifications) return;
     const messaging = loadFirebaseMessaging();
     if (!messaging) return;
 
@@ -23,15 +18,15 @@ export function useDeviceRegistration(): void {
     const register = async () => {
       try {
         if (Platform.OS === 'android') {
-          await Notifications.setNotificationChannelAsync('default', {
+          await notifications.setNotificationChannelAsync('default', {
             name: 'Family updates',
-            importance: Notifications.AndroidImportance.DEFAULT,
+            importance: notifications.AndroidImportance.DEFAULT,
           });
         }
 
-        let permission = await Notifications.getPermissionsAsync();
+        let permission = await notifications.getPermissionsAsync();
         if (permission.status !== 'granted') {
-          permission = await Notifications.requestPermissionsAsync();
+          permission = await notifications.requestPermissionsAsync();
         }
         if (!active || permission.status !== 'granted') return;
 
@@ -67,13 +62,35 @@ type FirebaseMessaging = {
   onTokenRefresh: (listener: (token: string) => void) => () => void;
 };
 
-function loadFirebaseMessaging(): (() => FirebaseMessaging) | null {
-  if (
+type ExpoNotifications = {
+  AndroidImportance: { DEFAULT: unknown };
+  setNotificationChannelAsync: (
+    channelId: string,
+    channel: { name: string; importance: unknown },
+  ) => Promise<void>;
+  getPermissionsAsync: () => Promise<{ status: string }>;
+  requestPermissionsAsync: () => Promise<{ status: string }>;
+};
+
+function isExpoGo(): boolean {
+  return (
     Constants.executionEnvironment === 'storeClient' ||
     Constants.appOwnership === 'expo'
-  ) {
+  );
+}
+
+function loadExpoNotifications(): ExpoNotifications | null {
+  if (isExpoGo()) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-notifications') as ExpoNotifications;
+  } catch {
     return null;
   }
+}
+
+function loadFirebaseMessaging(): (() => FirebaseMessaging) | null {
+  if (isExpoGo()) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('@react-native-firebase/app');

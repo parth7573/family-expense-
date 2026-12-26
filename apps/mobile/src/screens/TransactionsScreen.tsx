@@ -726,7 +726,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  activeFilterScroll: { height: componentSizes.historySearchHeight - spacing.sm },
+  activeFilterScroll: {
+    height: componentSizes.historySearchHeight - spacing.sm,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   activeFilterChips: {
     height: componentSizes.historySearchHeight - spacing.sm,
     alignItems: 'center',
@@ -748,7 +752,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.accentTint,
   },
   listContent: { gap: spacing.lg, paddingBottom: spacing.xl },
-  emptyListContent: { flexGrow: 1 },
+  emptyListContent: { flexGrow: 0 },
   dayGroup: { gap: spacing.sm },
   dayHeader: {
     minHeight: componentSizes.buttonHeight,
@@ -790,7 +794,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     backgroundColor: appColors.surfaceVariant,
   },
-  expenseList: { flex: 1 },
+  expenseList: { flexGrow: 1, flexShrink: 1 },
   skeletonGroup: { gap: spacing.sm },
   skeletonHeader: {
     minHeight: componentSizes.touchTarget,
