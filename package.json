@@ -13,7 +13,8 @@
     "lint": "eslint . --ext .ts,.tsx,.js,.mjs",
     "format": "prettier --write .",
     "seed:categories": "npm run seed:categories --workspace @family-expense-manager/backend",
-    "test:backend": "npm run test --workspace @family-expense-manager/backend"
+    "test:backend": "npm run test --workspace @family-expense-manager/backend",
+    "eas-build-post-install": "npm run build --workspace @family-expense-manager/shared"
   },
   "dependencies": {
     "@firebase/app": "0.14.5"
