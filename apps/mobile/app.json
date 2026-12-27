@@ -14,8 +14,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.spendoc.app",
-      "supportsTablet": true,
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "supportsTablet": true
     },
     "android": {
       "package": "com.spendoc.app",
@@ -45,8 +44,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "googleServicesFile": "./google-services.json"
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -61,14 +59,7 @@
           "microphonePermission": false
         }
       ],
-      "expo-sharing",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/android-icon-monochrome.png",
-          "defaultChannel": "default"
-        }
-      ]
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
