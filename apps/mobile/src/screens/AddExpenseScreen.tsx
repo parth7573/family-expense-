@@ -15,7 +15,6 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import {
   Animated,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -32,7 +31,7 @@ import {
   ListRow,
   PrimaryButton,
   ReceiptPicker,
-  HeroBody,
+  ScrollScreen,
   SlimHero,
   SecondaryButton,
   TextButton,
@@ -400,23 +399,95 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
 
   return (
     <View style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.formArea}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          style={styles.formScroll}
-          contentContainerStyle={styles.formContent}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-        >
+      <ScrollScreen
+        hero={
           <SlimHero
             title={t(isEditing ? 'expenses.editTitle' : 'expenses.addTitle')}
             onBack={onBack ?? (() => {})}
             close
             backAccessibilityLabel={t('common.back')}
           />
-          <HeroBody overlap={spacing.lg} style={styles.formBody}>
+        }
+        bodyStyle={styles.formBody}
+        keyboardDismissMode="interactive"
+        footer={
+          <>
+            {!loadingExpense && amountActive ? (
+              <Animated.View
+                style={[
+                  styles.keypadAnimation,
+                  {
+                    opacity: keypadProgress,
+                    transform: [
+                      {
+                        translateY: keypadProgress.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [spacing.xl, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <AppCard style={styles.keypadFooter}>
+                  {[
+                    ['1', '2', '3'],
+                    ['4', '5', '6'],
+                    ['7', '8', '9'],
+                    ['.', '0', 'backspace'],
+                  ].map((row) => (
+                    <View key={row.join('-')} style={styles.keypadRow}>
+                      {row.map((key) => (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="button"
+                          accessibilityLabel={key === 'backspace' ? t('common.back') : key}
+                          onPress={() => handleAmountKey(key)}
+                          style={styles.keypadKey}
+                        >
+                          {key === 'backspace' ? (
+                            <MaterialCommunityIcons
+                              name="backspace-outline"
+                              size={iconSizes.medium}
+                              color={appColors.text}
+                            />
+                          ) : (
+                            <Text style={styles.keypadKeyText}>{key}</Text>
+                          )}
+                        </Pressable>
+                      ))}
+                    </View>
+                  ))}
+                  <PrimaryButton label={t('common.done')} onPress={() => setAmountActive(false)} />
+                </AppCard>
+              </Animated.View>
+            ) : null}
+            {!loadingExpense && !amountActive ? (
+              <View style={styles.saveFooter}>
+                <View style={styles.selectionSummary}>
+                  <Text style={styles.summaryCategory} numberOfLines={1}>
+                    {selectedCategory
+                      ? getExpenseCategoryLabel(selectedCategory, t)
+                      : t('expenses.chooseCategory')}
+                  </Text>
+                  <Text style={styles.summaryAmount}>
+                    {amountPaise === null
+                      ? t('expenses.amountNotEntered')
+                      : formatPaise(amountPaise, getCurrencyLocale(i18n.language))}
+                  </Text>
+                </View>
+                <PrimaryButton
+                  label={t('expenses.saveExpense')}
+                  onPress={() => void handleSave()}
+                  loading={saving}
+                  disabled={saving || amountPaise === null || !selectedCategoryId || categoriesLoading}
+                  style={styles.saveButton}
+                />
+              </View>
+            ) : null}
+          </>
+        }
+      >
           {loadingExpense ? (
             <View style={styles.loadingBlock}>
               <Text variant="bodyLarge">{t('common.loading')}</Text>
@@ -617,82 +688,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
             </>
           )}
-          </HeroBody>
-        </ScrollView>
-        {!loadingExpense && amountActive ? (
-          <Animated.View
-            style={[
-              styles.keypadAnimation,
-              {
-                opacity: keypadProgress,
-                transform: [
-                  {
-                    translateY: keypadProgress.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [spacing.xl, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-          <AppCard style={styles.keypadFooter}>
-            {[
-              ['1', '2', '3'],
-              ['4', '5', '6'],
-              ['7', '8', '9'],
-              ['.', '0', 'backspace'],
-            ].map((row) => (
-              <View key={row.join('-')} style={styles.keypadRow}>
-                {row.map((key) => (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="button"
-                    accessibilityLabel={key === 'backspace' ? t('common.back') : key}
-                    onPress={() => handleAmountKey(key)}
-                    style={styles.keypadKey}
-                  >
-                    {key === 'backspace' ? (
-                      <MaterialCommunityIcons
-                        name="backspace-outline"
-                        size={iconSizes.medium}
-                        color={appColors.text}
-                      />
-                    ) : (
-                      <Text style={styles.keypadKeyText}>{key}</Text>
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-            ))}
-            <PrimaryButton label={t('common.done')} onPress={() => setAmountActive(false)} />
-          </AppCard>
-          </Animated.View>
-        ) : null}
-        {!loadingExpense && !amountActive ? (
-          <View style={styles.saveFooter}>
-            <View style={styles.selectionSummary}>
-              <Text style={styles.summaryCategory} numberOfLines={1}>
-                {selectedCategory
-                  ? getExpenseCategoryLabel(selectedCategory, t)
-                  : t('expenses.chooseCategory')}
-              </Text>
-              <Text style={styles.summaryAmount}>
-                {amountPaise === null
-                  ? t('expenses.amountNotEntered')
-                  : formatPaise(amountPaise, getCurrencyLocale(i18n.language))}
-              </Text>
-            </View>
-            <PrimaryButton
-              label={t('expenses.saveExpense')}
-              onPress={() => void handleSave()}
-              loading={saving}
-              disabled={saving || amountPaise === null || !selectedCategoryId || categoriesLoading}
-              style={styles.saveButton}
-            />
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
+      </ScrollScreen>
 
         <Portal>
           <Modal

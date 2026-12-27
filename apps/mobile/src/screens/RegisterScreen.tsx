@@ -1,15 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
   TextButton,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
@@ -51,20 +50,18 @@ export function RegisterScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('auth.createAccount')}
           subtitle={t('auth.registerSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.authBody}>
-          <AppCard>
+      }
+      bodyStyle={styles.authBody}
+    >
+      <AppCard>
           <AppTextInput
             label={t('auth.name')}
             value={name}
@@ -111,26 +108,18 @@ export function RegisterScreen({ navigation }: Props) {
             loading={submitting}
             disabled={submitting}
           />
-          </AppCard>
-          <TextButton
-            label={`${t('auth.alreadyAccount')} ${t('app.login')}`}
-            onPress={() => navigation.navigate('Login')}
-            disabled={submitting}
-            style={styles.centeredLink}
-          />
-        </CompactHeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </AppCard>
+      <TextButton
+        label={`${t('auth.alreadyAccount')} ${t('app.login')}`}
+        onPress={() => navigation.navigate('Login')}
+        disabled={submitting}
+        style={styles.centeredLink}
+      />
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  authBody: {
-    marginTop: spacing.xxl,
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
+  authBody: { marginTop: spacing.xl * 2, paddingBottom: spacing.xxl },
   centeredLink: { alignSelf: 'center' },
 });

@@ -20,6 +20,7 @@ export { SegmentedControl } from './SegmentedControl';
 export { StatCard } from './StatCard';
 export { TrendChip } from './TrendChip';
 export { TopToast } from './TopToast';
+export { ScrollScreen } from './ScrollScreen';
 export { PrimaryButton, SecondaryButton, TextButton } from './Buttons';
 export { RoleBadge } from './RoleBadge';
 export { ReceiptPicker } from './ReceiptPicker';

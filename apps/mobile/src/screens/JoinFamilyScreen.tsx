@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
@@ -7,9 +7,8 @@ import {
   AppCard,
   AppTextInput,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { joinFamily } from '../services/api/families';
@@ -45,20 +44,18 @@ export function JoinFamilyScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('family.joinTitle')}
           subtitle={t('family.joinSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.body}>
-        <AppCard>
+      }
+      bodyStyle={styles.body}
+    >
+      <AppCard>
           <AppTextInput
             label={t('family.inviteCode')}
             value={inviteCode}
@@ -77,17 +74,13 @@ export function JoinFamilyScreen({ navigation }: Props) {
             loading={submitting}
             disabled={submitting}
           />
-        </AppCard>
-        </CompactHeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </AppCard>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  body: { gap: spacing.md, paddingBottom: spacing.xl },
   codeInput: { fontSize: typography.heading, fontWeight: '700', letterSpacing: spacing.md, textAlign: 'center' },
   error: { color: appColors.danger },
 });

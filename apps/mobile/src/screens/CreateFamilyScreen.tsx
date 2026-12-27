@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
@@ -7,9 +7,8 @@ import {
   AppCard,
   AppTextInput,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { createFamily } from '../services/api/families';
@@ -47,20 +46,18 @@ export function CreateFamilyScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('family.createTitle')}
           subtitle={t('family.createSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.body}>
-        <AppCard>
+      }
+      bodyStyle={styles.body}
+    >
+      <AppCard>
           <AppTextInput
             label={t('family.familyName')}
             value={name}
@@ -83,16 +80,12 @@ export function CreateFamilyScreen({ navigation }: Props) {
             loading={submitting}
             disabled={submitting}
           />
-        </AppCard>
-        </CompactHeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </AppCard>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  body: { gap: spacing.md, paddingBottom: spacing.xl },
   error: { color: appColors.danger },
 });

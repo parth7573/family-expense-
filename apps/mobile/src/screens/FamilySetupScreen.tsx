@@ -2,13 +2,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
   TextButton,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
@@ -37,13 +37,15 @@ export function FamilySetupScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('family.setupTitle')}
           subtitle={t('family.setupSubtitle')}
         />
-        <View style={styles.cards}>
+      }
+      bodyStyle={styles.cards}
+    >
         <AppCard style={styles.optionCard}>
           <MaterialCommunityIcons name="home-group" size={iconSizes.large} color={appColors.primary} />
           <View style={styles.copy}>
@@ -78,16 +80,12 @@ export function FamilySetupScreen({ navigation }: Props) {
           disabled={loggingOut}
           style={styles.logout}
         />
-        </View>
-      </ScrollView>
-    </ScreenContainer>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  cards: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
+  cards: { flexGrow: 1, gap: spacing.md, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
   optionCard: { flex: 1, justifyContent: 'center' },
   copy: { gap: spacing.sm },
   title: { color: appColors.text, fontSize: typography.title, fontWeight: '700' },

@@ -1,17 +1,16 @@
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
   SecondaryButton,
+  ScrollScreen,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
 import { useAuth } from '../store/AuthContext';
@@ -50,16 +49,18 @@ export function InviteCodeScreen({ navigation, route }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('family.inviteTitle')}
           subtitle={t('family.inviteSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.body}>
-        <AppCard style={styles.codeCard}>
+      }
+      bodyStyle={styles.body}
+    >
+      <AppCard style={styles.codeCard}>
           <MaterialCommunityIcons
             name="account-group-outline"
             size={40}
@@ -86,17 +87,13 @@ export function InviteCodeScreen({ navigation, route }: Props) {
         />
         <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)}>
           {t('family.copied')}
-        </Snackbar>
-        </CompactHeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </Snackbar>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  body: { gap: spacing.md, paddingBottom: spacing.xl },
   codeCard: {
     alignItems: 'center',
     paddingVertical: spacing.xl,

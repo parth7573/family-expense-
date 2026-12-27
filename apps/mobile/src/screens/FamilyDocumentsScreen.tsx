@@ -14,7 +14,6 @@ import {
   EmptyState,
   PrimaryButton,
   SecondaryButton,
-  ScreenContainer,
   SkeletonPlaceholder,
 } from '../components/ui';
 import { useDocuments, type DocumentFilter } from '../hooks/useDocuments';
@@ -106,9 +105,8 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
   );
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <View style={styles.screen}>
-        <FlatList
+    <>
+      <FlatList
             style={styles.list}
             data={documents}
             keyExtractor={(item) => item.id}
@@ -166,7 +164,7 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
               />
             )}
           />
-        <Pressable
+      <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('documents.add')}
             onPress={() => navigation.navigate('DocumentForm')}
@@ -174,8 +172,7 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
           >
             <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
           </Pressable>
-      </View>
-    </ScreenContainer>
+    </>
   );
 }
 
@@ -254,8 +251,7 @@ function getDocumentTint(type: FamilyDocumentType): keyof typeof appColors {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: appColors.background },
-  list: { flex: 1 },
+  list: { flex: 1, backgroundColor: appColors.background },
   heroBody: { marginTop: -spacing.xl, paddingHorizontal: spacing.screen, zIndex: 1 },
   headerAdd: {
     width: componentSizes.touchTarget,
@@ -270,8 +266,8 @@ const styles = StyleSheet.create({
   searchInput: { height: componentSizes.historySearchHeight },
   chips: { gap: spacing.sm },
   filterChip: { height: 36, minHeight: 36, paddingHorizontal: spacing.md },
-  listContent: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  gridRow: { gap: spacing.md },
+  listContent: { flexGrow: 1, gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xxl },
+  gridRow: { gap: spacing.md, marginHorizontal: spacing.screen },
   cardPressable: { flex: 1, minWidth: 0 },
   documentCard: { flex: 1, gap: spacing.sm, padding: spacing.md },
   preview: {

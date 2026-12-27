@@ -1,15 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Switch, Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
-  HeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
   SkeletonPlaceholder,
 } from '../components/ui';
 import type { ProfileStackParamList } from '../navigation/types';
@@ -73,18 +72,17 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading && Boolean(preferences)} onRefresh={() => void refresh()} />}
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('notifications.preferencesTitle')}
           onBack={navigation.goBack}
           backAccessibilityLabel={t('common.back')}
         />
-        <HeroBody style={styles.body}>
+      }
+      refreshControl={<RefreshControl refreshing={loading && Boolean(preferences)} onRefresh={() => void refresh()} />}
+      bodyStyle={styles.body}
+    >
           <AppCard>
             <Text style={styles.description}>{t('notifications.preferencesDescription')}</Text>
           </AppCard>
@@ -124,15 +122,11 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
               ))}
             </AppCard>
           ) : null}
-        </HeroBody>
-      </ScrollView>
-    </ScreenContainer>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
   body: { gap: spacing.lg, paddingBottom: spacing.xxl },
   description: { color: appColors.secondaryText, fontSize: typography.body, lineHeight: 24 },
   row: {

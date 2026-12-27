@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Snackbar, Text } from 'react-native-paper';
@@ -11,9 +11,9 @@ import {
   AppCard,
   EmptyState,
   ImageViewer,
-  HeroBody,
   ListRow,
   PrimaryButton,
+  ScrollScreen,
   SlimHero,
   TextButton,
 } from '../components/ui';
@@ -116,14 +116,16 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
   const category = expense?.category;
 
   return (
-    <View style={styles.screen}>
-      <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
+    <ScrollScreen
+      hero={
         <SlimHero
           title={t('expenses.detailTitle')}
           onBack={navigation.goBack}
           backAccessibilityLabel={t('common.back')}
         />
-        <HeroBody overlap={spacing.lg} style={styles.detailBody}>
+      }
+      bodyStyle={styles.detailBody}
+    >
           {loading ? (
             <AppCard>
               <View style={styles.skeletonBlock} />
@@ -297,9 +299,7 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
               }}
             />
           ) : null}
-        </HeroBody>
-      </ScrollView>
-    </View>
+    </ScrollScreen>
   );
 }
 

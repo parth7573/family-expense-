@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar, Text, TextInput as PaperTextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,10 +11,9 @@ import {
   Avatar,
   CompactHero,
   EmptyState,
-  HeroBody,
   PrimaryButton,
-  ScreenContainer,
   SectionTitle,
+  ScrollScreen,
   SkeletonPlaceholder,
 } from '../components/ui';
 import { useBudget } from '../hooks/useBudget';
@@ -131,22 +130,36 @@ export function BudgetScreen({ navigation, route }: Props) {
     data?.suggestedFrom?.year === previousMonth.year;
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={loading && Boolean(data)} onRefresh={refresh} />
-        }
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('budget.title')}
           subtitle={formatMonth(month, year, locale)}
           onBack={navigation.goBack}
           backAccessibilityLabel={t('common.back')}
         />
-        <HeroBody style={styles.body}>
+      }
+      refreshControl={
+        <RefreshControl refreshing={loading && Boolean(data)} onRefresh={refresh} />
+      }
+      footer={
+        isAdmin ? (
+          <View
+            style={[styles.saveBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+          >
+            {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
+            {statusMessage ? <Text style={styles.successText}>{statusMessage}</Text> : null}
+            <PrimaryButton
+              label={t('budget.save')}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={saving}
+            />
+          </View>
+        ) : undefined
+      }
+      bodyStyle={styles.body}
+    >
           {error ? (
             <AppCard style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
@@ -352,26 +365,7 @@ export function BudgetScreen({ navigation, route }: Props) {
               )}
             </AppCard>
           ) : null}
-        </HeroBody>
-      </ScrollView>
-        {isAdmin ? (
-          <View
-            style={[
-              styles.saveBar,
-              { paddingBottom: Math.max(insets.bottom, spacing.md) },
-            ]}
-          >
-            {actionError ? <Text style={styles.errorText}>{actionError}</Text> : null}
-            {statusMessage ? <Text style={styles.successText}>{statusMessage}</Text> : null}
-            <PrimaryButton
-              label={t('budget.save')}
-              onPress={() => void save()}
-              loading={saving}
-              disabled={saving}
-            />
-          </View>
-        ) : null}
-    </ScreenContainer>
+    </ScrollScreen>
   );
 }
 

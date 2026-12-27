@@ -2,17 +2,15 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { IconButton, Menu, Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
   EmptyState,
-  HeroBody,
   ListRow,
   PrimaryButton,
-  ScreenContainer,
   SkeletonPlaceholder,
 } from '../components/ui';
 import type { MainTabParamList, ProfileStackParamList } from '../navigation/types';
@@ -140,29 +138,24 @@ export function NotificationCenterScreen({ navigation }: Props) {
     ]);
   };
 
-  return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading && notifications.length > 0} onRefresh={refresh} />}
-      >
-        <CompactHero
-          title={t('notifications.title')}
-          onBack={navigation.goBack}
-          backAccessibilityLabel={t('common.back')}
-          rightAction={
-            <IconButton
-              icon="check-all"
-              size={iconSizes.medium}
-              accessibilityLabel={t('notifications.markAllRead')}
-              onPress={() => void markAllRead()}
-              disabled={!unreadCount}
-              iconColor={unreadCount ? appColors.surface : appColors.heroSubtitle}
-            />
-          }
-        />
-        <HeroBody style={styles.body}>
+  const header = (
+    <>
+      <CompactHero
+        title={t('notifications.title')}
+        onBack={navigation.goBack}
+        backAccessibilityLabel={t('common.back')}
+        rightAction={
+          <IconButton
+            icon="check-all"
+            size={iconSizes.medium}
+            accessibilityLabel={t('notifications.markAllRead')}
+            onPress={() => void markAllRead()}
+            disabled={!unreadCount}
+            iconColor={unreadCount ? appColors.surface : appColors.heroSubtitle}
+          />
+        }
+      />
+      <View style={styles.body}>
           {error ? (
             <AppCard>
               <Text style={styles.error}>{error}</Text>
@@ -231,9 +224,21 @@ export function NotificationCenterScreen({ navigation }: Props) {
               ) : null}
             </>
           )}
-        </HeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </View>
+    </>
+  );
+
+  return (
+    <FlatList
+      style={styles.scroll}
+      data={[]}
+      keyExtractor={() => 'notifications'}
+      ListHeaderComponent={header}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl refreshing={loading && notifications.length > 0} onRefresh={refresh} />
+      }
+    />
   );
 }
 
@@ -362,9 +367,14 @@ function navigateToEntity(
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  body: { gap: spacing.lg, paddingBottom: spacing.xxl },
+  scroll: { flex: 1, backgroundColor: appColors.background },
+  content: { flexGrow: 1, paddingHorizontal: 0 },
+  body: {
+    gap: spacing.lg,
+    marginTop: -spacing.xl,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxl,
+  },
   notificationRow: { borderRadius: radii.small },
   unreadRow: { backgroundColor: appColors.accentTint },
   rowActions: {

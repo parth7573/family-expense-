@@ -2,16 +2,15 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
   Avatar,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
 } from '../components/ui';
 import type { ProfileStackParamList } from '../navigation/types';
 import { updateMyProfile } from '../services/api/users';
@@ -49,19 +48,27 @@ export function EditProfileScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('profile.editProfile')}
           subtitle={t('profile.editProfileSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.body}>
+      }
+      footer={
+        <View style={styles.saveBar}>
+          <PrimaryButton
+            label={t('common.save')}
+            onPress={save}
+            loading={saving}
+            disabled={saving}
+          />
+        </View>
+      }
+      bodyStyle={styles.body}
+    >
           <AppCard style={styles.card}>
             <View style={styles.avatarSlot}>
               <Avatar name={user?.name ?? ''} imageUri={user?.profileImage} size="lg" />
@@ -79,24 +86,14 @@ export function EditProfileScreen({ navigation }: Props) {
             <AppTextInput label={t('profile.email')} value={user?.email ?? ''} editable={false} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </AppCard>
-        </CompactHeroBody>
-      </ScrollView>
-      <View style={styles.saveBar}>
-        <PrimaryButton
-          label={t('common.save')}
-          onPress={save}
-          loading={saving}
-          disabled={saving}
-        />
-      </View>
-    </ScreenContainer>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1 },
-  body: { paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.xl },
+  body: { paddingTop: spacing.md, paddingBottom: spacing.xl },
   card: { alignItems: 'stretch' },
   avatarSlot: { alignSelf: 'center', marginBottom: spacing.sm },
   avatarBadge: {

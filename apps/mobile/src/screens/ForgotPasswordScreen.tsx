@@ -1,15 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
 import { sendPasswordReset } from '../services/api/auth';
@@ -44,20 +43,18 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('auth.forgotTitle')}
           subtitle={t('auth.forgotSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody style={styles.authBody}>
-          <AppCard>
+      }
+      bodyStyle={styles.authBody}
+    >
+      <AppCard>
           <AppTextInput
             label={t('auth.email')}
             value={email}
@@ -75,19 +72,11 @@ export function ForgotPasswordScreen({ navigation }: Props) {
             loading={submitting}
             disabled={submitting}
           />
-          </AppCard>
-        </CompactHeroBody>
-      </ScrollView>
-    </ScreenContainer>
+      </AppCard>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1 },
-  authBody: {
-    marginTop: spacing.xxl,
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
+  authBody: { marginTop: spacing.xl * 2, paddingBottom: spacing.xxl },
 });

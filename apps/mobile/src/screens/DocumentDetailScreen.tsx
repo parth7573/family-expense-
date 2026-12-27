@@ -3,19 +3,18 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { IconButton, Snackbar, Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
-  CompactHeroBody,
   EmptyState,
   ImageViewer,
   ListRow,
   PrimaryButton,
-  ScreenContainer,
+  ScrollScreen,
   TextButton,
 } from '../components/ui';
 import { deleteDocument, getDocument } from '../services/api/documents';
@@ -113,8 +112,8 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
   };
 
   return (
-    <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+    <ScrollScreen
+      hero={
         <CompactHero
           title={t('documents.detailTitle')}
           subtitle={t('documents.detailSubtitle')}
@@ -133,7 +132,9 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
             ) : null
           }
         />
-        <CompactHeroBody style={styles.body}>
+      }
+      bodyStyle={styles.body}
+    >
           {loading ? (
             <AppCard>
               <View style={styles.skeleton} />
@@ -267,8 +268,6 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
           <Snackbar visible={Boolean(error && document)} onDismiss={() => setError('')}>
             {error}
           </Snackbar>
-        </CompactHeroBody>
-      </ScrollView>
         {document?.image.url && !isPdf ? (
           <ImageViewer
             visible={viewerVisible}
@@ -284,14 +283,14 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
             }}
           />
         ) : null}
-    </ScreenContainer>
+    </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1 },
-  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
+  body: { gap: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
   previewCard: { height: componentSizes.documentDetailHeight, padding: 0, overflow: 'hidden' },
   zoomContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fullImage: { width: '100%', height: '100%' },
