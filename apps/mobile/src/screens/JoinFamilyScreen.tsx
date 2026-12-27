@@ -46,14 +46,18 @@ export function JoinFamilyScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('family.joinTitle')}
-        subtitle={t('family.joinSubtitle')}
-        onBack={() => navigation.goBack()}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <CompactHeroBody>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <CompactHero
+          title={t('family.joinTitle')}
+          subtitle={t('family.joinSubtitle')}
+          onBack={() => navigation.goBack()}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <CompactHeroBody style={styles.body}>
         <AppCard>
           <AppTextInput
             label={t('family.inviteCode')}
@@ -74,15 +78,16 @@ export function JoinFamilyScreen({ navigation }: Props) {
             disabled={submitting}
           />
         </AppCard>
+        </CompactHeroBody>
       </ScrollView>
-      </CompactHeroBody>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
   codeInput: { fontSize: typography.heading, fontWeight: '700', letterSpacing: spacing.md, textAlign: 'center' },
   error: { color: appColors.danger },
 });

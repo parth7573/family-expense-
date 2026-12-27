@@ -50,19 +50,18 @@ export function EditProfileScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <View style={styles.screen}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <CompactHero
           title={t('profile.editProfile')}
           subtitle={t('profile.editProfileSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
+        <CompactHeroBody style={styles.body}>
           <AppCard style={styles.card}>
             <View style={styles.avatarSlot}>
               <Avatar name={user?.name ?? ''} imageUri={user?.profileImage} size="lg" />
@@ -80,29 +79,24 @@ export function EditProfileScreen({ navigation }: Props) {
             <AppTextInput label={t('profile.email')} value={user?.email ?? ''} editable={false} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </AppCard>
-        </ScrollView>
-        <View style={styles.saveBar}>
-          <PrimaryButton
-            label={t('common.save')}
-            onPress={save}
-            loading={saving}
-            disabled={saving}
-          />
-        </View>
         </CompactHeroBody>
+      </ScrollView>
+      <View style={styles.saveBar}>
+        <PrimaryButton
+          label={t('common.save')}
+          onPress={save}
+          loading={saving}
+          disabled={saving}
+        />
       </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: appColors.background },
   scroll: { flex: 1 },
-  content: {
-    paddingHorizontal: spacing.screen,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-  },
+  content: { flexGrow: 1 },
+  body: { paddingHorizontal: spacing.screen, paddingTop: spacing.md, paddingBottom: spacing.xl },
   card: { alignItems: 'stretch' },
   avatarSlot: { alignSelf: 'center', marginBottom: spacing.sm },
   avatarBadge: {

@@ -7,10 +7,8 @@ import { Text } from 'react-native-paper';
 import {
   AppCard,
   CompactHero,
-  CompactHeroBody,
   PrimaryButton,
   ScreenContainer,
-  SecondaryButton,
   TextButton,
 } from '../components/ui';
 import type { FamilyStackParamList } from '../navigation/types';
@@ -40,12 +38,12 @@ export function FamilySetupScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('family.setupTitle')}
-        subtitle={t('family.setupSubtitle')}
-      />
-      <CompactHeroBody>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.cards}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <CompactHero
+          title={t('family.setupTitle')}
+          subtitle={t('family.setupSubtitle')}
+        />
+        <View style={styles.cards}>
         <AppCard style={styles.optionCard}>
           <MaterialCommunityIcons name="home-group" size={iconSizes.large} color={appColors.primary} />
           <View style={styles.copy}>
@@ -67,7 +65,7 @@ export function FamilySetupScreen({ navigation }: Props) {
             <Text style={styles.title}>{t('family.joinOption')}</Text>
             <Text style={styles.optionDescription}>{t('family.joinOptionDescription')}</Text>
           </View>
-          <SecondaryButton
+          <PrimaryButton
             label={t('family.joinOption')}
             onPress={() => navigation.navigate('JoinFamily')}
           />
@@ -80,15 +78,16 @@ export function FamilySetupScreen({ navigation }: Props) {
           disabled={loggingOut}
           style={styles.logout}
         />
-        </ScrollView>
-      </CompactHeroBody>
+        </View>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  cards: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  scrollContent: { flexGrow: 1 },
+  cards: { flexGrow: 1, gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
   optionCard: { flex: 1, justifyContent: 'center' },
   copy: { gap: spacing.sm },
   title: { color: appColors.text, fontSize: typography.title, fontWeight: '700' },

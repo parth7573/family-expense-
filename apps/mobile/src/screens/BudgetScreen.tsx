@@ -132,21 +132,21 @@ export function BudgetScreen({ navigation, route }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('budget.title')}
-        subtitle={formatMonth(month, year, locale)}
-        onBack={navigation.goBack}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <HeroBody>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl refreshing={loading && Boolean(data)} onRefresh={refresh} />
-          }
-          keyboardShouldPersistTaps="handled"
-        >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={loading && Boolean(data)} onRefresh={refresh} />
+        }
+        keyboardShouldPersistTaps="handled"
+      >
+        <CompactHero
+          title={t('budget.title')}
+          subtitle={formatMonth(month, year, locale)}
+          onBack={navigation.goBack}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <HeroBody style={styles.body}>
           {error ? (
             <AppCard style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
@@ -352,7 +352,8 @@ export function BudgetScreen({ navigation, route }: Props) {
               )}
             </AppCard>
           ) : null}
-        </ScrollView>
+        </HeroBody>
+      </ScrollView>
         {isAdmin ? (
           <View
             style={[
@@ -370,7 +371,6 @@ export function BudgetScreen({ navigation, route }: Props) {
             />
           </View>
         ) : null}
-      </HeroBody>
     </ScreenContainer>
   );
 }
@@ -422,12 +422,8 @@ function getLocale(language: string): string {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.screen,
-    paddingTop: spacing.md,
-    paddingBottom: componentSizes.buttonHeight + spacing.xxl,
-  },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: componentSizes.buttonHeight + spacing.xxl },
   summaryCard: { gap: spacing.md },
   summaryHeading: { flexDirection: 'row', gap: spacing.lg },
   summaryCopy: { flex: 1, gap: spacing.xs },

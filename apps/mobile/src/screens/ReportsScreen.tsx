@@ -639,12 +639,6 @@ function MonthlyReportSections({
             onPress={() => void onExport('pdf')}
           />
           <ExportAction
-            icon="share-variant"
-            label={translate('reports.share')}
-            disabled={exporting}
-            onPress={() => void onExport('pdf')}
-          />
-          <ExportAction
             icon="file-delimited-outline"
             label={translate('reports.exportCsv')}
             disabled={exporting}

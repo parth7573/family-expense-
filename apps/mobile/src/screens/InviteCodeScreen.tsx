@@ -51,14 +51,14 @@ export function InviteCodeScreen({ navigation, route }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('family.inviteTitle')}
-        subtitle={t('family.inviteSubtitle')}
-        onBack={() => navigation.goBack()}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <CompactHeroBody>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <CompactHero
+          title={t('family.inviteTitle')}
+          subtitle={t('family.inviteSubtitle')}
+          onBack={() => navigation.goBack()}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <CompactHeroBody style={styles.body}>
         <AppCard style={styles.codeCard}>
           <MaterialCommunityIcons
             name="account-group-outline"
@@ -87,15 +87,16 @@ export function InviteCodeScreen({ navigation, route }: Props) {
         <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)}>
           {t('family.copied')}
         </Snackbar>
+        </CompactHeroBody>
       </ScrollView>
-      </CompactHeroBody>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
   codeCard: {
     alignItems: 'center',
     paddingVertical: spacing.xl,

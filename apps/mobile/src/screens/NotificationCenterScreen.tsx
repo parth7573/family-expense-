@@ -142,27 +142,27 @@ export function NotificationCenterScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('notifications.title')}
-        onBack={navigation.goBack}
-        backAccessibilityLabel={t('common.back')}
-        rightAction={
-          <IconButton
-            icon="check-all"
-            size={iconSizes.medium}
-            accessibilityLabel={t('notifications.markAllRead')}
-            onPress={() => void markAllRead()}
-            disabled={!unreadCount}
-            iconColor={unreadCount ? appColors.surface : appColors.heroSubtitle}
-          />
-        }
-      />
-      <HeroBody>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={loading && notifications.length > 0} onRefresh={refresh} />}
-        >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={loading && notifications.length > 0} onRefresh={refresh} />}
+      >
+        <CompactHero
+          title={t('notifications.title')}
+          onBack={navigation.goBack}
+          backAccessibilityLabel={t('common.back')}
+          rightAction={
+            <IconButton
+              icon="check-all"
+              size={iconSizes.medium}
+              accessibilityLabel={t('notifications.markAllRead')}
+              onPress={() => void markAllRead()}
+              disabled={!unreadCount}
+              iconColor={unreadCount ? appColors.surface : appColors.heroSubtitle}
+            />
+          }
+        />
+        <HeroBody style={styles.body}>
           {error ? (
             <AppCard>
               <Text style={styles.error}>{error}</Text>
@@ -231,8 +231,8 @@ export function NotificationCenterScreen({ navigation }: Props) {
               ) : null}
             </>
           )}
-        </ScrollView>
-      </HeroBody>
+        </HeroBody>
+      </ScrollView>
     </ScreenContainer>
   );
 }
@@ -363,11 +363,8 @@ function navigateToEntity(
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: {
-    gap: spacing.lg,
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.lg, paddingBottom: spacing.xxl },
   notificationRow: { borderRadius: radii.small },
   unreadRow: { backgroundColor: appColors.accentTint },
   rowActions: {

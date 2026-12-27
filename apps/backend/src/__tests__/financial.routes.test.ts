@@ -457,6 +457,24 @@ describe('budgets API', () => {
 });
 
 describe('reports API', () => {
+  it.each([
+    { label: '31-day month', month: 1, year: 2026, days: 31 },
+    { label: '30-day month', month: 4, year: 2026, days: 30 },
+    { label: 'non-leap February', month: 2, year: 2026, days: 28 },
+    { label: 'leap February', month: 2, year: 2024, days: 29 },
+  ])('returns every day for a $label', async ({ month, year, days }) => {
+    mocked(ExpenseModel.aggregate)
+      .mockResolvedValueOnce([monthlyFacet(0)])
+      .mockResolvedValueOnce([monthlyFacet(0)]);
+
+    const response = await auth(
+      request(app).get(`/api/v1/reports/monthly?month=${month}&year=${year}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.dailyTotals).toHaveLength(days);
+  });
+
   it('uses IST month boundaries and fills missing daily totals', async () => {
     mocked(ExpenseModel.aggregate)
       .mockResolvedValueOnce([monthlyFacet(1000)])

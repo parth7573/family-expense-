@@ -74,17 +74,17 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('notifications.preferencesTitle')}
-        onBack={navigation.goBack}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <HeroBody>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={loading && Boolean(preferences)} onRefresh={() => void refresh()} />}
-        >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={loading && Boolean(preferences)} onRefresh={() => void refresh()} />}
+      >
+        <CompactHero
+          title={t('notifications.preferencesTitle')}
+          onBack={navigation.goBack}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <HeroBody style={styles.body}>
           <AppCard>
             <Text style={styles.description}>{t('notifications.preferencesDescription')}</Text>
           </AppCard>
@@ -124,19 +124,16 @@ export function NotificationPreferencesScreen({ navigation }: Props) {
               ))}
             </AppCard>
           ) : null}
-        </ScrollView>
-      </HeroBody>
+        </HeroBody>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: {
-    gap: spacing.lg,
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.lg, paddingBottom: spacing.xxl },
   description: { color: appColors.secondaryText, fontSize: typography.body, lineHeight: 24 },
   row: {
     minHeight: 56,

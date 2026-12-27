@@ -52,18 +52,18 @@ export function RegisterScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('auth.createAccount')}
-        subtitle={t('auth.registerSubtitle')}
-        onBack={() => navigation.goBack()}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <CompactHeroBody>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <CompactHero
+          title={t('auth.createAccount')}
+          subtitle={t('auth.registerSubtitle')}
+          onBack={() => navigation.goBack()}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <CompactHeroBody style={styles.authBody}>
           <AppCard>
           <AppTextInput
             label={t('auth.name')}
@@ -118,18 +118,18 @@ export function RegisterScreen({ navigation }: Props) {
             disabled={submitting}
             style={styles.centeredLink}
           />
-        </ScrollView>
-      </CompactHeroBody>
+        </CompactHeroBody>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: {
-    gap: spacing.md,
+  content: { flexGrow: 1 },
+  authBody: {
+    marginTop: spacing.xxl,
     paddingHorizontal: spacing.screen,
-    paddingTop: spacing.md,
     paddingBottom: spacing.xxl,
   },
   centeredLink: { alignSelf: 'center' },

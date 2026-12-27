@@ -114,7 +114,7 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <View style={styles.screen}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <CompactHero
           title={t('documents.detailTitle')}
           subtitle={t('documents.detailSubtitle')}
@@ -133,8 +133,7 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
             ) : null
           }
         />
-        <CompactHeroBody>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <CompactHeroBody style={styles.body}>
           {loading ? (
             <AppCard>
               <View style={styles.skeleton} />
@@ -268,8 +267,8 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
           <Snackbar visible={Boolean(error && document)} onDismiss={() => setError('')}>
             {error}
           </Snackbar>
-          </ScrollView>
         </CompactHeroBody>
+      </ScrollView>
         {document?.image.url && !isPdf ? (
           <ImageViewer
             visible={viewerVisible}
@@ -285,20 +284,14 @@ export function DocumentDetailScreen({ route, navigation }: Props) {
             }}
           />
         ) : null}
-      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: appColors.background },
   scroll: { flex: 1 },
-  content: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.screen,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
-  },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
   previewCard: { height: componentSizes.documentDetailHeight, padding: 0, overflow: 'hidden' },
   zoomContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fullImage: { width: '100%', height: '100%' },

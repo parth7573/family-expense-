@@ -24,7 +24,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button, Chip, Modal, Portal, Snackbar, Text } from 'react-native-paper';
+import { Button, Chip, Modal, Portal, Text } from 'react-native-paper';
 import {
   AppCard,
   AppTextInput,
@@ -36,6 +36,7 @@ import {
   SlimHero,
   SecondaryButton,
   TextButton,
+  TopToast,
 } from '../components/ui';
 import { createCategory } from '../services/api/categories';
 import { previewBudgetImpact } from '../services/api/budgets';
@@ -121,6 +122,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
   const [editingCategory, setEditingCategory] = useState<ExpenseCategory | null>(null);
   const [error, setError] = useState('');
   const [snackbar, setSnackbar] = useState('');
+  const [snackbarTone, setSnackbarTone] = useState<'success' | 'error'>('success');
   const [successVisible, setSuccessVisible] = useState(false);
   const [budgetPreview, setBudgetPreview] = useState<Awaited<ReturnType<typeof previewBudgetImpact>> | null>(null);
   const [budgetPreviewVisible, setBudgetPreviewVisible] = useState(false);
@@ -269,10 +271,12 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
       setSelectedCategoryId(category.id);
       setNewCategoryName('');
       setCategoryDialogVisible(false);
+      setSnackbarTone('success');
       setSnackbar(t('expenses.categoryAdded'));
     } catch (createError) {
       const message = friendlyError(createError, t);
       setError(message);
+      setSnackbarTone('error');
       setSnackbar(message);
     } finally {
       setSaving(false);
@@ -292,6 +296,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       (hapticError: unknown) => console.warn('Expense save haptic failed:', hapticError),
     );
+    setSnackbarTone('success');
     setSnackbar(message);
   };
 
@@ -395,23 +400,23 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
 
   return (
     <View style={styles.screen}>
-      <SlimHero
-        title={t(isEditing ? 'expenses.editTitle' : 'expenses.addTitle')}
-        onBack={onBack ?? (() => {})}
-        close
-        backAccessibilityLabel={t('common.back')}
-      />
-      <HeroBody overlap={spacing.lg}>
-        <KeyboardAvoidingView
-          style={styles.formArea}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+      <KeyboardAvoidingView
+        style={styles.formArea}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <ScrollView
           style={styles.formScroll}
           contentContainerStyle={styles.formContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
+          <SlimHero
+            title={t(isEditing ? 'expenses.editTitle' : 'expenses.addTitle')}
+            onBack={onBack ?? (() => {})}
+            close
+            backAccessibilityLabel={t('common.back')}
+          />
+          <HeroBody overlap={spacing.lg} style={styles.formBody}>
           {loadingExpense ? (
             <View style={styles.loadingBlock}>
               <Text variant="bodyLarge">{t('common.loading')}</Text>
@@ -612,6 +617,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
             </>
           )}
+          </HeroBody>
         </ScrollView>
         {!loadingExpense && amountActive ? (
           <Animated.View
@@ -686,8 +692,7 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
             />
           </View>
         ) : null}
-        </KeyboardAvoidingView>
-      </HeroBody>
+      </KeyboardAvoidingView>
 
         <Portal>
           <Modal
@@ -920,15 +925,13 @@ export function AddExpenseForm({ expenseId, onBack, onSaved }: AddExpenseFormPro
             </View>
           </Modal>
         </Portal>
-        <Snackbar
+        <TopToast
           visible={Boolean(snackbar)}
+          message={snackbar}
+          tone={snackbarTone}
           onDismiss={() => setSnackbar('')}
-          duration={2200}
-          style={styles.snackbar}
-          action={{ label: t('common.continue'), onPress: () => setSnackbar('') }}
-        >
-          {snackbar}
-        </Snackbar>
+          duration={2500}
+        />
     </View>
   );
 }
@@ -937,12 +940,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
   formArea: { flex: 1 },
   formScroll: { flex: 1 },
-  formContent: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.screen,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
-  },
+  formContent: { flexGrow: 1, paddingBottom: spacing.xxl },
+  formBody: { gap: spacing.md, paddingTop: spacing.sm },
   amountCard: { alignItems: 'center', paddingVertical: spacing.lg },
   fieldLabel: { color: appColors.text, fontSize: typography.label, fontWeight: '600' },
   amountField: {
@@ -1065,7 +1064,7 @@ const styles = StyleSheet.create({
   successMark: { alignSelf: 'center' },
   errorText: { color: appColors.danger, fontSize: typography.body },
   saveButton: { width: 144, marginTop: 0 },
-  snackbar: { bottom: componentSizes.buttonHeight + spacing.xxl + spacing.lg },
+
   loadingBlock: { flex: 1, minHeight: componentSizes.buttonHeight * 3, justifyContent: 'center' },
   sheet: {
     position: 'absolute',

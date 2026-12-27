@@ -48,14 +48,18 @@ export function CreateFamilyScreen({ navigation }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <CompactHero
-        title={t('family.createTitle')}
-        subtitle={t('family.createSubtitle')}
-        onBack={() => navigation.goBack()}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <CompactHeroBody>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <CompactHero
+          title={t('family.createTitle')}
+          subtitle={t('family.createSubtitle')}
+          onBack={() => navigation.goBack()}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <CompactHeroBody style={styles.body}>
         <AppCard>
           <AppTextInput
             label={t('family.familyName')}
@@ -80,14 +84,15 @@ export function CreateFamilyScreen({ navigation }: Props) {
             disabled={submitting}
           />
         </AppCard>
+        </CompactHeroBody>
       </ScrollView>
-      </CompactHeroBody>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xl },
   error: { color: appColors.danger },
 });

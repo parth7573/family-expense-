@@ -188,20 +188,19 @@ export function DocumentFormScreen({ navigation, route }: Props) {
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
-      <View style={styles.screen}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <CompactHero
           title={t(documentId ? 'documents.editTitle' : 'documents.addTitle')}
           subtitle={t('documents.formSubtitle')}
           onBack={() => navigation.goBack()}
           backAccessibilityLabel={t('common.back')}
         />
-        <CompactHeroBody>
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+        <CompactHeroBody style={styles.body}>
           {noticeVisible ? (
             <AppCard style={styles.notice}>
               <MaterialCommunityIcons
@@ -330,26 +329,25 @@ export function DocumentFormScreen({ navigation, route }: Props) {
             ) : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </AppCard>
-          </ScrollView>
-          <View style={styles.saveBar}>
-            {saving ? <ProgressBar progress={progress} color={appColors.primary} /> : null}
-            <PrimaryButton
-              label={t('common.save')}
-              onPress={() => void save()}
-              loading={saving}
-              disabled={saving || loading}
-            />
-          </View>
         </CompactHeroBody>
+      </ScrollView>
+      <View style={styles.saveBar}>
+        {saving ? <ProgressBar progress={progress} color={appColors.primary} /> : null}
+        <PrimaryButton
+          label={t('common.save')}
+          onPress={() => void save()}
+          loading={saving}
+          disabled={saving || loading}
+        />
       </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: appColors.background },
   scroll: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  content: { flexGrow: 1 },
+  body: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xl },
   notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noticeText: { flex: 1, color: appColors.secondaryText, fontSize: typography.caption },
   previewCard: { padding: spacing.md },

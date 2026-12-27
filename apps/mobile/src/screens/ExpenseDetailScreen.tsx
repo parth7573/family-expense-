@@ -117,13 +117,13 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <SlimHero
-        title={t('expenses.detailTitle')}
-        onBack={navigation.goBack}
-        backAccessibilityLabel={t('common.back')}
-      />
-      <HeroBody overlap={spacing.lg}>
-        <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
+      <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
+        <SlimHero
+          title={t('expenses.detailTitle')}
+          onBack={navigation.goBack}
+          backAccessibilityLabel={t('common.back')}
+        />
+        <HeroBody overlap={spacing.lg} style={styles.detailBody}>
           {loading ? (
             <AppCard>
               <View style={styles.skeletonBlock} />
@@ -297,8 +297,8 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
               }}
             />
           ) : null}
-        </ScrollView>
-      </HeroBody>
+        </HeroBody>
+      </ScrollView>
     </View>
   );
 }
@@ -306,7 +306,8 @@ export function ExpenseDetailScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
   detailScroll: { flex: 1 },
-  detailContent: { gap: spacing.md, paddingHorizontal: spacing.screen, paddingBottom: spacing.xxl },
+  detailContent: { flexGrow: 1, paddingBottom: spacing.xxl },
+  detailBody: { gap: spacing.md },
   amountCard: { alignItems: 'center', paddingVertical: spacing.xl },
   categoryIcon: {
     width: componentSizes.categoryIcon,

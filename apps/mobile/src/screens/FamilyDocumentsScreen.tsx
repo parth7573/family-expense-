@@ -11,7 +11,6 @@ import {
   AppTextInput,
   Chip,
   CompactHero,
-  CompactHeroBody,
   EmptyState,
   PrimaryButton,
   SecondaryButton,
@@ -55,58 +54,61 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
     navigation.navigate('DocumentDetail', { documentId: document.id });
 
   const header = (
-    <AppCard style={styles.listHeader}>
-      <View style={styles.search}>
-        <AppTextInput
-          accessibilityLabel={t('documents.search')}
-          value={search}
-          onChangeText={setSearch}
-          placeholder={t('documents.search')}
-          left={<MaterialCommunityIcons name="magnify" size={iconSizes.medium} color={appColors.secondaryText} />}
-          autoCapitalize="none"
-          style={styles.searchInput}
-        />
-      </View>
-      <FlatList
-        horizontal
-        data={filters}
-        keyExtractor={(item) => item.key || 'all'}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-        renderItem={({ item }) => (
-          <Chip
-            label={t(`documents.filters.${item.label}`)}
-            selected={filter === item.key}
-            onPress={() => setFilter(item.key)}
-            compact
-            style={styles.filterChip}
-          />
-        )}
+    <>
+      <CompactHero
+        title={t('documents.title')}
+        subtitle={t('documents.shortcutSubtitle')}
+        onBack={navigation.goBack}
+        backAccessibilityLabel={t('common.back')}
+        rightAction={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('documents.add')}
+            onPress={() => navigation.navigate('DocumentForm')}
+            style={styles.headerAdd}
+          >
+            <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
+          </Pressable>
+        }
       />
-    </AppCard>
+      <View style={styles.heroBody}>
+        <AppCard style={styles.listHeader}>
+          <View style={styles.search}>
+            <AppTextInput
+              accessibilityLabel={t('documents.search')}
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('documents.search')}
+              left={<MaterialCommunityIcons name="magnify" size={iconSizes.medium} color={appColors.secondaryText} />}
+              autoCapitalize="none"
+              style={styles.searchInput}
+            />
+          </View>
+          <FlatList
+            horizontal
+            data={filters}
+            keyExtractor={(item) => item.key || 'all'}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+            renderItem={({ item }) => (
+              <Chip
+                label={t(`documents.filters.${item.label}`)}
+                selected={filter === item.key}
+                onPress={() => setFilter(item.key)}
+                compact
+                style={styles.filterChip}
+              />
+            )}
+          />
+        </AppCard>
+      </View>
+    </>
   );
 
   return (
     <ScreenContainer scroll={false} padded={false} safeAreaTop={false}>
       <View style={styles.screen}>
-        <CompactHero
-          title={t('documents.title')}
-          subtitle={t('documents.shortcutSubtitle')}
-          onBack={navigation.goBack}
-          backAccessibilityLabel={t('common.back')}
-          rightAction={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('documents.add')}
-              onPress={() => navigation.navigate('DocumentForm')}
-              style={styles.headerAdd}
-            >
-              <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
-            </Pressable>
-          }
-        />
-        <CompactHeroBody>
-          <FlatList
+        <FlatList
             style={styles.list}
             data={documents}
             keyExtractor={(item) => item.id}
@@ -164,7 +166,7 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
               />
             )}
           />
-          <Pressable
+        <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('documents.add')}
             onPress={() => navigation.navigate('DocumentForm')}
@@ -172,7 +174,6 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
           >
             <MaterialCommunityIcons name="plus" size={iconSizes.medium} color={appColors.surface} />
           </Pressable>
-        </CompactHeroBody>
       </View>
     </ScreenContainer>
   );
@@ -255,6 +256,7 @@ function getDocumentTint(type: FamilyDocumentType): keyof typeof appColors {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
   list: { flex: 1 },
+  heroBody: { marginTop: -spacing.xl, paddingHorizontal: spacing.screen, zIndex: 1 },
   headerAdd: {
     width: componentSizes.touchTarget,
     height: componentSizes.touchTarget,
