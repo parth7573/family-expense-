@@ -95,7 +95,8 @@ export function MainTabNavigator() {
         component={ProfileNavigator}
         options={{ tabBarLabel: t('app.profile') }}
         listeners={({ navigation }) => ({
-          tabPress: () => {
+          tabPress: (event) => {
+            event.preventDefault();
             navigation.navigate('ProfileStack', { screen: 'ProfileHome' });
           },
         })}

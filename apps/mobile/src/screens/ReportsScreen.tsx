@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type ScrollViewInstance,
   useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -740,22 +741,34 @@ function ChartView({
   locale: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
-  const chartWidth = Math.max(
-    windowWidth -
-      spacing.screen * 2 -
-      spacing.lg * 2 -
-      componentSizes.chartAxisLabelWidth,
-    pointCount * (barWidth + spacing.sm),
-  );
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const chartWidth =
+    Math.max(
+      windowWidth -
+        spacing.screen * 2 -
+        spacing.lg * 2 -
+        componentSizes.chartAxisLabelWidth,
+      pointCount * (barWidth + spacing.sm),
+    ) + spacing.md;
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ x: 0, y: 0, animated: false });
+  }, [data]);
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    <ScrollView
+      ref={scrollRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentOffset={{ x: 0, y: 0 }}
+    >
       <BarChart
         data={data}
         width={chartWidth}
         height={dashboardLayout.chartHeight}
         barWidth={barWidth}
         spacing={spacing.sm}
+        initialSpacing={0}
+        endSpacing={spacing.md}
         noOfSections={3}
         barBorderRadius={radii.small}
         rulesType="dashed"

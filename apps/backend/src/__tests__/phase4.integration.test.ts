@@ -401,6 +401,26 @@ describe('Phase 4 dashboard endpoints', () => {
     expect(trend[5]).toEqual({ month: 1, year: 2027, totalPaise: 12345 });
   });
 
+  it('ends a twelve-month January range with January inclusive', async () => {
+    ExpenseModel.aggregate
+      .mockReset()
+      .mockResolvedValueOnce([{ month: 1, year: 2027, totalPaise: 12345 }]);
+
+    const response = await dashboardRequest(
+      '/api/v1/dashboard/monthly-trend?months=12&month=1&year=2027',
+    );
+    const trend = response.body.data.months as Array<{
+      month: number;
+      year: number;
+      totalPaise: number;
+    }>;
+
+    expect(response.status).toBe(200);
+    expect(trend).toHaveLength(12);
+    expect(trend[0]).toEqual({ month: 2, year: 2026, totalPaise: 0 });
+    expect(trend[11]).toEqual({ month: 1, year: 2027, totalPaise: 12345 });
+  });
+
   it('returns family-scoped pulse, streak, upcoming documents, and daily safe-to-spend', async () => {
     const now = new Date();
     const today = getIstDateParts(now);

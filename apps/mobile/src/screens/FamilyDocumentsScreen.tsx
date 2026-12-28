@@ -53,7 +53,8 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
     navigation.navigate('DocumentDetail', { documentId: document.id });
 
   const header = (
-    <>
+    <View style={styles.header}>
+      <View style={styles.overscrollGreen} />
       <CompactHero
         title={t('documents.title')}
         subtitle={t('documents.shortcutSubtitle')}
@@ -101,13 +102,14 @@ export function FamilyDocumentsScreen({ navigation }: Props) {
           />
         </AppCard>
       </View>
-    </>
+    </View>
   );
 
   return (
     <>
       <FlatList
             style={styles.list}
+            contentInsetAdjustmentBehavior="never"
             data={documents}
             keyExtractor={(item) => item.id}
             numColumns={2}
@@ -252,6 +254,15 @@ function getDocumentTint(type: FamilyDocumentType): keyof typeof appColors {
 
 const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor: appColors.background },
+  header: { position: 'relative' },
+  overscrollGreen: {
+    position: 'absolute',
+    top: -300,
+    left: 0,
+    right: 0,
+    height: 300,
+    backgroundColor: appColors.primary,
+  },
   heroBody: { marginTop: -spacing.xl, paddingHorizontal: spacing.screen, zIndex: 1 },
   headerAdd: {
     width: componentSizes.touchTarget,

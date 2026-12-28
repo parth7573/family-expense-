@@ -458,6 +458,7 @@ describe('budgets API', () => {
 
 describe('reports API', () => {
   it.each([
+    { label: 'December 31-day month', month: 12, year: 2026, days: 31 },
     { label: '31-day month', month: 1, year: 2026, days: 31 },
     { label: '30-day month', month: 4, year: 2026, days: 30 },
     { label: 'non-leap February', month: 2, year: 2026, days: 28 },
