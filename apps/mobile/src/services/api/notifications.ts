@@ -64,12 +64,13 @@ export async function saveNotificationPreferences(
 export async function registerNotificationDevice(
   token: string,
   platform: 'ios' | 'android',
-): Promise<void> {
+): Promise<number> {
   const response = await apiClient.post<ApiResponse<unknown>>('/notifications/devices', {
     token,
     platform,
   });
   if (!response.data.success) throw new Error(response.data.message);
+  return response.status;
 }
 
 export async function unregisterNotificationDevice(token: string): Promise<void> {

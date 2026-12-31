@@ -134,7 +134,8 @@ type ExpoNotifications = {
 function isExpoGo(): boolean {
   return (
     Constants.executionEnvironment === 'storeClient' ||
-    Constants.appOwnership === 'expo'
+    (Constants.appOwnership === 'expo' &&
+      Constants.executionEnvironment !== 'standalone')
   );
 }
 

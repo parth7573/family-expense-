@@ -44,6 +44,7 @@ export type ProfileStackParamList = {
   Budget: { month?: number; year?: number } | undefined;
   NotificationCenter: undefined;
   NotificationPreferences: undefined;
+  PushDiagnostics: undefined;
 };
 
 export type RootStackParamList = {

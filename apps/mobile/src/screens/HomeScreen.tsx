@@ -48,7 +48,6 @@ import {
   typography,
 } from '../theme/theme';
 import { formatPaise } from '../utils/currency';
-import { useDeviceRegistration } from '../hooks/useDeviceRegistration';
 import { useNotificationCount } from '../store/NotificationCountContext';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'Home'>;
@@ -62,7 +61,6 @@ export function HomeScreen() {
   const { user, family } = useAuth();
   const [membersVisible, setMembersVisible] = useState(false);
   const { unreadCount } = useNotificationCount();
-  useDeviceRegistration();
   const currentMonth = useMemo(getCurrentIstMonth, []);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const { summary, extras, loading, error, refresh } = useDashboard(

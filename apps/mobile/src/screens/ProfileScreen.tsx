@@ -436,6 +436,12 @@ export function ProfileScreen({ navigation }: Props) {
             right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
             onPress={() => navigation.navigate('NotificationPreferences')}
           />
+          <ListRow
+            title={t('profile.pushDiagnostics')}
+            leading={<IconCircle icon="bug-outline" backgroundColor={appColors.sky} />}
+            right={<MaterialCommunityIcons name="chevron-right" size={24} color={appColors.secondaryText} />}
+            onPress={() => navigation.navigate('PushDiagnostics')}
+          />
         </AppCard>
 
         <AppCard>

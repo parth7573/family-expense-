@@ -7,6 +7,7 @@ import { DocumentDetailScreen } from '../screens/DocumentDetailScreen';
 import { BudgetScreen } from '../screens/BudgetScreen';
 import { NotificationCenterScreen } from '../screens/NotificationCenterScreen';
 import { NotificationPreferencesScreen } from '../screens/NotificationPreferencesScreen';
+import { PushDiagnosticsScreen } from '../screens/PushDiagnosticsScreen';
 import type { ProfileStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -22,6 +23,7 @@ export function ProfileNavigator() {
       <Stack.Screen name="Budget" component={BudgetScreen} />
       <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} />
       <Stack.Screen name="NotificationPreferences" component={NotificationPreferencesScreen} />
+      <Stack.Screen name="PushDiagnostics" component={PushDiagnosticsScreen} />
     </Stack.Navigator>
   );
 }

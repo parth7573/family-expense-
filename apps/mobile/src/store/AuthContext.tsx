@@ -18,6 +18,7 @@ import i18n from '../i18n';
 import { friendlyError } from '../utils/friendlyError';
 import type { ApiResponse } from '@family-expense-manager/shared';
 import type { CurrentProfileResponse, FamilyDetails, UserProfile } from '../services/api/types';
+import { useDeviceRegistration } from '../hooks/useDeviceRegistration';
 
 interface AuthContextValue {
   firebaseUser: FirebaseUser | null;
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const authFlowInProgress = useRef(false);
+  useDeviceRegistration(Boolean(firebaseUser));
 
   const loadProfile = useCallback(async (signedInUser: FirebaseUser, nameForUser?: string) => {
     const getCurrentProfile = () =>
