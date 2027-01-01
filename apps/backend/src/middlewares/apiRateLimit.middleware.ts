@@ -12,6 +12,9 @@ export function createApiRateLimiter(limit = 600): RequestHandler {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
     limit,
+    skip: (request) =>
+      request.method === 'POST' &&
+      request.path === '/api/v1/notifications/devices',
     keyGenerator: apiRateLimitKeyGenerator,
     standardHeaders: 'draft-7',
     legacyHeaders: false,

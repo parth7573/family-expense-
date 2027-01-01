@@ -120,9 +120,16 @@ describe('notification delivery', () => {
     env.PUSH_ENABLED = true;
     mockDeviceFind.mockReturnValue({
       select: () => ({
-        lean: async () => [{ token: 'valid-fcm-token' }, { token: 'expired-fcm-token' }],
+        lean: async () => [
+          { userId: '000000000000000000000002', token: 'valid-fcm-token' },
+          { userId: '000000000000000000000002', token: 'expired-fcm-token' },
+        ],
       }),
     });
+    mockUserFind.mockReturnValue(queryResult([{
+      _id: new Types.ObjectId('000000000000000000000002'),
+      language: 'en',
+    }]));
     mockSendMulticast.mockResolvedValue({
       responses: [
         { success: true },
@@ -136,6 +143,7 @@ describe('notification delivery', () => {
         type: 'expense_added',
         entityType: 'expense',
         entityId: '200000000000000000000001',
+        params: { actor: 'Riya', amountPaise: 12500, title: 'Groceries' },
       });
 
       expect(mockDeviceFind).toHaveBeenCalledWith({
@@ -143,6 +151,14 @@ describe('notification delivery', () => {
       });
       expect(mockSendMulticast).toHaveBeenCalledWith(expect.objectContaining({
         tokens: ['valid-fcm-token', 'expired-fcm-token'],
+        notification: {
+          title: 'New family expense',
+          body: 'Riya added 12500 for Groceries.',
+        },
+        android: {
+          priority: 'high',
+          notification: { channelId: 'default' },
+        },
         data: expect.objectContaining({ entityType: 'expense' }),
       }));
       expect(mockDeleteTokens).toHaveBeenCalledWith({

@@ -100,7 +100,18 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
     },
   );
 
-  await notifyWithoutAffectingRequest('expense added', () =>
+  const serializedExpense = await serializeExpenseWithReceipt(created, {
+    category,
+    createdBy: user,
+    paidBy: paidByUser,
+  });
+  sendSuccess(
+    response,
+    'Expense added.',
+    { expense: serializedExpense },
+    201,
+  );
+  void notifyWithoutAffectingRequest('expense added', () =>
     createForUsers({
       familyId,
       actorId: user._id,
@@ -117,22 +128,10 @@ export const createExpense: RequestHandler = asyncHandler(async (request, respon
       entityId: expenseId,
     }),
   );
-  await notifyWithoutAffectingRequest('budget threshold', () =>
+  void notifyWithoutAffectingRequest('budget threshold', () =>
     notifyBudgetThresholds(familyId, user._id, expenseDate),
   );
-
-  return sendSuccess(
-    response,
-    'Expense added.',
-    {
-      expense: await serializeExpenseWithReceipt(created, {
-        category,
-        createdBy: user,
-        paidBy: paidByUser,
-      }),
-    },
-    201,
-  );
+  return;
 });
 
 export const listExpenses: RequestHandler = asyncHandler(async (request, response) => {

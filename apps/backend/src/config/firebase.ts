@@ -15,3 +15,9 @@ const firebaseApp =
 
 export const firebaseAdminAuth = getAuth(firebaseApp);
 export const firebaseAdminMessaging = getMessaging(firebaseApp);
+console.info(JSON.stringify({
+  level: 'info',
+  event: 'firebase_messaging_initialized',
+  pushEnabled: env.PUSH_ENABLED,
+  messagingInitialized: true,
+}));

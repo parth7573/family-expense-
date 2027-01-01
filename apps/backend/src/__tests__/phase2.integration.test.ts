@@ -36,6 +36,8 @@ jest.mock('../models/FamilyMember.model', () => ({
 jest.mock('../models/DeviceToken.model', () => ({
   DeviceTokenModel: {
     find: jest.fn(() => ({ lean: jest.fn().mockResolvedValue([]) })),
+    findOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
     deleteMany: jest.fn(),
     insertMany: jest.fn(),
   },
@@ -129,6 +131,13 @@ function withAuth(path: string) {
   return request(app).get(path).set('Authorization', 'Bearer test-firebase-token');
 }
 
+function postWithAuth(path: string, body: object) {
+  return request(app)
+    .post(path)
+    .set('Authorization', 'Bearer test-firebase-token')
+    .send(body);
+}
+
 beforeEach(() => {
   firebaseAdminAuth.verifyIdToken.mockResolvedValue({
     uid: userA.firebaseUid,
@@ -140,6 +149,43 @@ beforeEach(() => {
 });
 
 describe('Phase 2 auth and family endpoints', () => {
+  it('requires auth and validates device registration payloads', async () => {
+    FamilyMemberModel.findOne.mockResolvedValue(membershipA);
+    const unauthenticated = await request(app)
+      .post('/api/v1/notifications/devices')
+      .send({ token: 'fcm-token', platform: 'android' });
+    const invalid = await postWithAuth('/api/v1/notifications/devices', {
+      token: '',
+      platform: 'android',
+    });
+
+    expect(unauthenticated.status).toBe(401);
+    expect(invalid.status).toBe(400);
+  });
+
+  it('upserts a device token for the authenticated user', async () => {
+    const { DeviceTokenModel } = jest.requireMock('../models/DeviceToken.model') as {
+      DeviceTokenModel: { findOne: jest.Mock; findOneAndUpdate: jest.Mock };
+    };
+    FamilyMemberModel.findOne.mockResolvedValue(membershipA);
+    DeviceTokenModel.findOne.mockResolvedValue(null);
+    DeviceTokenModel.findOneAndUpdate.mockResolvedValue({
+      _id: { toString: () => '333333333333333333333333' },
+      platform: 'android',
+    });
+
+    const response = await postWithAuth('/api/v1/notifications/devices', {
+      token: 'fcm-token',
+      platform: 'android',
+    });
+
+    expect(response.status).toBe(200);
+    expect(DeviceTokenModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { userId: userA._id, token: 'fcm-token' },
+      { $set: { platform: 'android' } },
+      expect.objectContaining({ upsert: true }),
+    );
+  });
   it('serves public account-deletion and privacy information pages', async () => {
     const deletion = await request(app).get('/account-deletion');
     const privacy = await request(app).get('/privacy');

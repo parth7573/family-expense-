@@ -52,6 +52,45 @@ const translationKeyTypes: Record<NotificationType, string> = {
   report_ready: 'report_ready',
 };
 
+const pushTranslations: Record<'en' | 'hi' | 'gu', Record<string, { title: string; body: string }>> = {
+  en: {
+    expense_added: { title: 'New family expense', body: '{{actor}} added {{amountPaise}} for {{title}}.' },
+    member_joined: { title: 'A member joined', body: '{{member}} joined your family.' },
+    budget_warning: { title: 'Family budget almost used', body: 'Your family has used 80% of its monthly budget.' },
+    budget_exceeded: { title: 'Family budget exceeded', body: 'Your family has exceeded its monthly budget.' },
+    member_budget_warning: { title: 'Member limit almost used', body: '{{member}} has used 80% of their monthly limit.' },
+    member_budget_exceeded: { title: 'Member limit exceeded', body: '{{member}} has exceeded their monthly limit.' },
+    budget_updated: { title: 'Family budget updated', body: 'The monthly family budget has been changed.' },
+    document_expiring: { title: 'Document expiring soon', body: '{{title}} expires in {{days}} days.' },
+    document_expired: { title: 'Document expired', body: '{{title}} has expired.' },
+    report_ready: { title: 'Monthly report is ready', body: 'Your report for {{month}} {{year}} is ready to view.' },
+  },
+  hi: {
+    expense_added: { title: 'परिवार का नया खर्च', body: '{{actor}} ने {{title}} के लिए {{amountPaise}} जोड़े।' },
+    member_joined: { title: 'एक सदस्य जुड़ा', body: '{{member}} आपके परिवार में जुड़ा।' },
+    budget_warning: { title: 'परिवार का बजट लगभग खत्म', body: 'आपके परिवार ने मासिक बजट का 80% उपयोग कर लिया है।' },
+    budget_exceeded: { title: 'परिवार का बजट पार हो गया', body: 'आपके परिवार ने मासिक बजट पार कर लिया है।' },
+    member_budget_warning: { title: 'सदस्य सीमा लगभग खत्म', body: '{{member}} ने मासिक सीमा का 80% उपयोग कर लिया है।' },
+    member_budget_exceeded: { title: 'सदस्य सीमा पार हो गई', body: '{{member}} ने मासिक सीमा पार कर ली है।' },
+    budget_updated: { title: 'परिवार का बजट अपडेट हुआ', body: 'मासिक परिवार बजट बदल दिया गया है।' },
+    document_expiring: { title: 'दस्तावेज़ जल्द समाप्त होगा', body: '{{title}} {{days}} दिनों में समाप्त होगा।' },
+    document_expired: { title: 'दस्तावेज़ समाप्त हो गया', body: '{{title}} समाप्त हो गया है।' },
+    report_ready: { title: 'मासिक रिपोर्ट तैयार है', body: '{{month}} {{year}} की आपकी रिपोर्ट देखने के लिए तैयार है।' },
+  },
+  gu: {
+    expense_added: { title: 'પરિવારનો નવો ખર્ચ', body: '{{actor}}એ {{title}} માટે {{amountPaise}} ઉમેર્યા.' },
+    member_joined: { title: 'સદಸ್ಯ જોડાયા', body: '{{member}} તમારા પરિવારમાં જોડાયા.' },
+    budget_warning: { title: 'પરિવારનો બજેટ લગભગ પૂરો', body: 'તમારા પરિવારોએ માસિક બજેટના 80% વાપરી લીધા છે.' },
+    budget_exceeded: { title: 'પરિવારનો બજેટ ઓળંગ્યો', body: 'તમારા પરિવારોએ માસિક બજેટ ઓળંગી દીધો છે.' },
+    member_budget_warning: { title: 'સદસ્ય મર્યાદા લગભગ પૂરી', body: '{{member}}એ માસિક મર્યાદાના 80% વાપરી લીધા છે.' },
+    member_budget_exceeded: { title: 'સદસ્ય મર્યાદા ઓળંગી', body: '{{member}}એ માસિક મર્યાદા ઓળંગી દીધી છે.' },
+    budget_updated: { title: 'પરિવારનો બજેટ અપડેટ થયો', body: 'માસિક પરિવાર બજેટ બદલાયું છે.' },
+    document_expiring: { title: 'દસ્તાવેજ ટૂંક સમયમાં સમાપ્ત થશે', body: '{{title}} {{days}} દિવસમાં સમાપ્ત થશે.' },
+    document_expired: { title: 'દસ્તાવેજ સમાપ્ત થયો', body: '{{title}} સમાપ્ત થયો છે.' },
+    report_ready: { title: 'માસિક અહેવાલ તૈયાર છે', body: '{{month}} {{year}}નો તમારો અહેવાલ જોવા માટે તૈયાર છે.' },
+  },
+};
+
 export async function createForUsers(event: NotificationEvent): Promise<void> {
   const memberFilter: Record<string, unknown> = {
     familyId: event.familyId,
@@ -137,33 +176,77 @@ export async function sendPush(
 
   const registrations = await DeviceTokenModel.find({
     userId: { $in: userIds.map((id) => new Types.ObjectId(id)) },
-  }).select('token').lean();
-  for (let offset = 0; offset < registrations.length; offset += 500) {
-    const tokens = registrations.slice(offset, offset + 500).map(({ token }) => token);
-    if (!tokens.length) continue;
+  }).select('userId token').lean();
+  const users = await UserModel.find({
+    _id: { $in: userIds.map((id) => new Types.ObjectId(id)) },
+  }).select('_id language').lean();
+  const languageByUser = new Map(users.map((user) => [String(user._id), user.language]));
+  const registrationsByLanguage = new Map<string, Array<{ token: string }>>();
+  for (const registration of registrations) {
+    const language = languageByUser.get(String(registration.userId)) ?? 'en';
+    const group = registrationsByLanguage.get(language) ?? [];
+    group.push({ token: registration.token });
+    registrationsByLanguage.set(language, group);
+  }
 
-    const result = await firebaseAdminMessaging.sendEachForMulticast({
-      tokens,
-      notification: {
-        title: 'Spendoc',
-        body: 'You have a new family update.',
-      },
-      data: Object.fromEntries(
-        Object.entries(payload).map(([key, value]) => [
-          key,
-          typeof value === 'string' ? value : JSON.stringify(value),
-        ]),
-      ),
-    });
-    const invalidTokens = result.responses.flatMap((response, index) =>
-      response.error?.code === 'messaging/registration-token-not-registered' ||
-      response.error?.code === 'messaging/invalid-registration-token'
-        ? [tokens[index]]
-        : [],
-    );
-    if (invalidTokens.length) {
-      await DeviceTokenModel.deleteMany({ token: { $in: invalidTokens } });
+  for (const [language, languageRegistrations] of registrationsByLanguage) {
+    const text = resolvePushText(payload, language);
+    for (let offset = 0; offset < languageRegistrations.length; offset += 500) {
+      const tokens = languageRegistrations.slice(offset, offset + 500).map(({ token }) => token);
+      if (!tokens.length) continue;
+      const result = await firebaseAdminMessaging.sendEachForMulticast({
+        tokens,
+        notification: text,
+        android: {
+          priority: 'high',
+          notification: { channelId: 'default' },
+        },
+        data: Object.fromEntries(
+          Object.entries(payload).map(([key, value]) => [
+            key,
+            typeof value === 'string' ? value : JSON.stringify(value),
+          ]),
+        ),
+      });
+      const invalidTokens = result.responses.flatMap((response, index) =>
+        response.error?.code === 'messaging/registration-token-not-registered' ||
+        response.error?.code === 'messaging/invalid-registration-token'
+          ? [tokens[index]]
+          : [],
+      );
+      if (invalidTokens.length) {
+        await DeviceTokenModel.deleteMany({ token: { $in: invalidTokens } });
+      }
+      console.info(JSON.stringify({
+        level: 'info',
+        event: 'push_send_completed',
+        successCount: result.successCount,
+        failureCount: result.failureCount,
+        errorCodes: result.responses
+          .map((response) => response.error?.code)
+          .filter((code): code is string => Boolean(code)),
+      }));
     }
+  }
+
+  function resolvePushText(
+    payload: Record<string, unknown>,
+    language: string,
+  ): { title: string; body: string } {
+    const type = typeof payload.type === 'string' ? payload.type : '';
+    const locale = language === 'hi' || language === 'gu' ? language : 'en';
+    const translation = pushTranslations[locale][type] ?? {
+      title: 'Spendoc',
+      body: 'You have a new family update.',
+    };
+    const params = payload.params && typeof payload.params === 'object'
+      ? payload.params as Record<string, unknown>
+      : {};
+    const interpolate = (template: string) =>
+      template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) =>
+        params[key] === undefined ? '' : String(params[key]),
+      );
+    return { title: interpolate(translation.title), body: interpolate(translation.body) };
   }
 }
 
