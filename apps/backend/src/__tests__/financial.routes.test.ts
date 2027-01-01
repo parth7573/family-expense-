@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 jest.mock('../config/env', () => ({ env: { CORS_ORIGINS: [] } }));
 jest.mock('../config/firebase', () => ({
   firebaseAdminAuth: {
-    verifyIdToken: jest.fn().mockResolvedValue({ uid: 'user-a' }),
+    verifyIdToken: jest.fn().mockResolvedValue({ uid: 'user-a', email_verified: true }),
   },
 }));
 jest.mock('node:fs', () => ({

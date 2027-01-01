@@ -431,7 +431,8 @@
     "registerSubtitle": "Create your family account.",
     "forgotSubtitle": "We'll email you a reset link.",
     "signingIn": "Signing in...",
-    "creatingAccount": "Creating account..."
+    "creatingAccount": "Creating account...",
+    "continueWithGoogle": "Continue with Google"
   },
   "family": {
     "setupTitle": "Start your family space",
@@ -548,7 +549,10 @@
     "pdfTooLarge": "PDF files must be 10 MB or smaller.",
     "uploadTooLarge": "The file must be 10 MB or smaller.",
     "receiptImageOnly": "Receipts must be JPEG, PNG, or WebP images.",
-    "budgetAmountInvalid": "Enter a valid budget amount with up to two decimal places."
+    "budgetAmountInvalid": "Enter a valid budget amount with up to two decimal places.",
+    "emailNotVerified": "Please verify your email address before continuing.",
+    "googleOnly": "Please sign in with your Google account.",
+    "accountExistsDifferentProvider": "An account already exists with this email using a different sign-in method."
   },
   "confirm": {
     "logoutTitle": "Log out?",

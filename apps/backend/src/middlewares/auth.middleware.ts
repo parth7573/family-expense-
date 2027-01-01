@@ -58,6 +58,9 @@ export const authMiddleware: RequestHandler[] = [
   asyncHandler(async (request, _response, next) => {
     const identity = request.firebaseIdentity;
     if (!identity) throw invalidCredentials();
+    if (!identity.email_verified) {
+      throw new AppError('Please verify your email address before continuing.', 403);
+    }
 
     let user = await UserModel.findOne({ firebaseUid: identity.uid });
     if (!user) {
@@ -71,6 +74,7 @@ export const authMiddleware: RequestHandler[] = [
           firebaseUid: identity.uid,
           displayName: identity.name?.trim() || email.split('@')[0] || 'Family member',
           email,
+          ...(identity.picture ? { profileImage: identity.picture } : {}),
           language: 'en',
           isActive: true,
         });

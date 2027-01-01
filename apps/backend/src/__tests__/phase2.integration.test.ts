@@ -133,6 +133,7 @@ beforeEach(() => {
   firebaseAdminAuth.verifyIdToken.mockResolvedValue({
     uid: userA.firebaseUid,
     email: userA.email,
+    email_verified: true,
     name: userA.displayName,
   });
   UserModel.findOne.mockResolvedValue(userA);
@@ -167,6 +168,41 @@ describe('Phase 2 auth and family endpoints', () => {
       language: 'en',
       isActive: true,
     });
+  });
+
+  it('rejects unverified email accounts on profile registration', async () => {
+    firebaseAdminAuth.verifyIdToken.mockResolvedValueOnce({
+      uid: userA.firebaseUid,
+      email: userA.email,
+      email_verified: false,
+      name: userA.displayName,
+    });
+
+    const response = await request(app)
+      .post('/api/v1/auth/register-profile')
+      .set('Authorization', 'Bearer test-firebase-token')
+      .send({ name: userA.displayName, email: userA.email, language: 'en' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.message).toBe(
+      'Please verify your email address before continuing.',
+    );
+  });
+
+  it('rejects unverified email accounts on protected routes', async () => {
+    firebaseAdminAuth.verifyIdToken.mockResolvedValueOnce({
+      uid: userA.firebaseUid,
+      email: userA.email,
+      email_verified: false,
+      name: userA.displayName,
+    });
+
+    const response = await withAuth('/api/v1/users/me');
+
+    expect(response.status).toBe(403);
+    expect(response.body.message).toBe(
+      'Please verify your email address before continuing.',
+    );
   });
 
   it('returns an existing profile when profile registration is repeated', async () => {

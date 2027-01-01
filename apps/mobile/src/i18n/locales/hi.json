@@ -431,7 +431,8 @@
     "registerSubtitle": "परिवार का खाता बनाएं।",
     "forgotSubtitle": "हम रीसेट लिंक ईमेल करेंगे।",
     "signingIn": "लॉग इन हो रहा है...",
-    "creatingAccount": "खाता बनाया जा रहा है..."
+    "creatingAccount": "खाता बनाया जा रहा है...",
+    "continueWithGoogle": "Google से जारी रखें"
   },
   "family": {
     "setupTitle": "अपना परिवार स्थान शुरू करें",
@@ -548,7 +549,10 @@
     "pdfTooLarge": "PDF फ़ाइल 10 MB या उससे छोटी होनी चाहिए।",
     "uploadTooLarge": "फ़ाइल 10 MB या उससे छोटी होनी चाहिए।",
     "receiptImageOnly": "रसीद JPEG, PNG या WebP चित्र होनी चाहिए।",
-    "budgetAmountInvalid": "दो दशमलव तक की सही बजट राशि दर्ज करें।"
+    "budgetAmountInvalid": "दो दशमलव तक की सही बजट राशि दर्ज करें।",
+    "emailNotVerified": "आगे बढ़ने से पहले अपना ईमेल सत्यापित करें।",
+    "googleOnly": "कृपया अपने Google खाते से साइन इन करें।",
+    "accountExistsDifferentProvider": "यह ईमेल किसी अन्य लॉग इन तरीके से पहले से पंजीकृत है।"
   },
   "confirm": {
     "logoutTitle": "लॉग आउट करें?",

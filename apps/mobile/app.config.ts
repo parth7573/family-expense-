@@ -57,6 +57,12 @@ export default ({ config }: { config?: Record<string, unknown> }) => {
   }
   plugins.push(['@react-native-firebase/app', firebasePluginOptions]);
   plugins.push('./plugins/withFirebaseManifestFix');
+  const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+  plugins.push(
+    iosUrlScheme
+      ? ['@react-native-google-signin/google-signin', { iosUrlScheme }]
+      : '@react-native-google-signin/google-signin',
+  );
 
   const android = {
     ...appConfig.android,

@@ -431,7 +431,8 @@
     "registerSubtitle": "પરિવારનું ખાતું બનાવો.",
     "forgotSubtitle": "રીસેટ લિંક ઇમેઇલ કરીશું.",
     "signingIn": "લૉગ ઇન થઈ રહ્યું છે...",
-    "creatingAccount": "ખાતું બની રહ્યું છે..."
+    "creatingAccount": "ખાતું બની રહ્યું છે...",
+    "continueWithGoogle": "Google સાથે આગળ વધો"
   },
   "family": {
     "setupTitle": "તમારું પરિવાર સ્થાન શરૂ કરો",
@@ -548,7 +549,10 @@
     "pdfTooLarge": "PDF ફાઇલ 10 MB કે તેનાથી નાની હોવી જોઈએ.",
     "uploadTooLarge": "ફાઇલ 10 MB કે તેનાથી નાની હોવી જોઈએ.",
     "receiptImageOnly": "રસીદ JPEG, PNG અથવા WebP છબી હોવી જોઈએ.",
-    "budgetAmountInvalid": "બે દશાંશ સુધીની માન્ય બજેટ રકમ દાખલ કરો."
+    "budgetAmountInvalid": "બે દશાંશ સુધીની માન્ય બજેટ રકમ દાખલ કરો.",
+    "emailNotVerified": "આગળ વધતા પહેલા તમારું ઇમેઇલ ચકાસો.",
+    "googleOnly": "કૃપા કરીને તમારા Google ખાતાથી સાઇન ઇન કરો.",
+    "accountExistsDifferentProvider": "આ ઇમેઇલ અન્ય સાઇન-ઇન પદ્ધતિથી પહેલેથી નોંધાયેલ છે."
   },
   "confirm": {
     "logoutTitle": "લૉગ આઉટ કરવું?",

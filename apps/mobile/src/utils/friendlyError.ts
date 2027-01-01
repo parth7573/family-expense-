@@ -2,6 +2,8 @@ import axios from 'axios';
 import type { TFunction } from 'i18next';
 
 const apiMessageKeys: Record<string, string> = {
+  'Please verify your email address before continuing.': 'errors.emailNotVerified',
+  'Please sign in with your Google account.': 'errors.googleOnly',
   'That family code was not found. Check it and try again.': 'errors.familyCodeNotFound',
   'You already belong to an active family.': 'errors.alreadyInFamily',
   'Transfer admin access to another family member before deleting your account.':
@@ -38,6 +40,7 @@ const firebaseCodeKeys: Record<string, string> = {
   'auth/invalid-credential': 'errors.invalidCredential',
   'auth/weak-password': 'errors.weakPassword',
   'auth/invalid-email': 'errors.invalidEmailFirebase',
+  'auth/account-exists-with-different-credential': 'errors.accountExistsDifferentProvider',
   'auth/network-request-failed': 'errors.network',
   'auth/too-many-requests': 'errors.tooManyRequests',
 };

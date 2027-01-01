@@ -9,6 +9,9 @@ export const registerProfile: RequestHandler = asyncHandler(async (request, resp
   if (!identity?.uid || !identity.email) {
     throw new AppError('A Firebase account with an email address is required.', 401);
   }
+  if (!identity.email_verified) {
+    throw new AppError('Please verify your email address before continuing.', 403);
+  }
 
   const { name, email, phone, language } = request.body as {
     name: string;
@@ -34,6 +37,7 @@ export const registerProfile: RequestHandler = asyncHandler(async (request, resp
       firebaseUid: identity.uid,
       displayName: name,
       email: identity.email.toLowerCase(),
+      ...(identity.picture ? { profileImage: identity.picture } : {}),
       phone,
       language,
       isActive: true,

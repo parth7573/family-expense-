@@ -9,6 +9,7 @@ import {
   CompactHero,
   PrimaryButton,
   ScrollScreen,
+  SecondaryButton,
   TextButton,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
@@ -20,7 +21,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ navigation }: Props) {
   const { t } = useTranslation();
-  const { register } = useAuth();
+  const { register, loginWithGoogle, clearAuthError } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +45,19 @@ export function RegisterScreen({ navigation }: Props) {
       await register(name, email, password);
     } catch (submitError) {
       setError(friendlyError(submitError, t));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    clearAuthError();
+    setSubmitting(true);
+    try {
+      await loginWithGoogle();
+    } catch (googleError) {
+      setError(friendlyError(googleError, t));
     } finally {
       setSubmitting(false);
     }
@@ -108,6 +122,13 @@ export function RegisterScreen({ navigation }: Props) {
             loading={submitting}
             disabled={submitting}
           />
+          <Text style={styles.orDivider}>{t('common.or')}</Text>
+          <SecondaryButton
+            label={t('auth.continueWithGoogle')}
+            icon="google"
+            onPress={() => void handleGoogleSignIn()}
+            disabled={submitting}
+          />
       </AppCard>
       <TextButton
         label={`${t('auth.alreadyAccount')} ${t('app.login')}`}
@@ -121,5 +142,6 @@ export function RegisterScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   authBody: { marginTop: spacing.xl * 2, paddingBottom: spacing.xxl },
+  orDivider: { textAlign: 'center', color: appColors.secondaryText },
   centeredLink: { alignSelf: 'center' },
 });

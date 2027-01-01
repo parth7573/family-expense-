@@ -146,6 +146,7 @@ beforeEach(() => {
   firebaseAdminAuth.verifyIdToken.mockResolvedValue({
     uid: userA.firebaseUid,
     email: userA.email,
+    email_verified: true,
   });
   UserModel.findOne.mockResolvedValue(userA);
   FamilyMemberModel.findOne.mockResolvedValue(membershipA);

@@ -11,7 +11,12 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { apiClient, isMissingProfileError } from '../services/api/client';
-import { loginWithEmail, logoutFromFirebase, registerWithEmail } from '../services/api/auth';
+import {
+  loginWithEmail,
+  loginWithGoogle as signInWithGoogleFirebase,
+  logoutFromFirebase,
+  registerWithEmail,
+} from '../services/api/auth';
 import { getFamily } from '../services/api/families';
 import { firebaseAuth } from '../services/firebase';
 import i18n from '../i18n';
@@ -28,6 +33,7 @@ interface AuthContextValue {
   authError: string;
   clearAuthError: () => void;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
@@ -148,6 +154,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [completeSignIn],
   );
 
+  const loginWithGoogle = useCallback(async () => {
+    authFlowInProgress.current = true;
+    setLoading(true);
+    setAuthError('');
+    try {
+      const signedInUser = await signInWithGoogleFirebase();
+      if (!signedInUser) return;
+      await loadProfile(signedInUser, getDisplayName(signedInUser));
+    } catch (error) {
+      setAuthError(friendlyError(error, i18n.t));
+      throw error;
+    } finally {
+      authFlowInProgress.current = false;
+      setLoading(false);
+    }
+  }, [loadProfile]);
+
   const refreshProfile = useCallback(async () => {
     const currentUser = firebaseAuth.currentUser;
     if (!currentUser) return;
@@ -180,6 +203,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       authError,
       clearAuthError,
       login,
+      loginWithGoogle,
       register,
       refreshProfile,
       logout,
@@ -193,6 +217,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       firebaseUser,
       loading,
       login,
+      loginWithGoogle,
       logout,
       refreshProfile,
       register,
