@@ -149,6 +149,55 @@ beforeEach(() => {
 });
 
 describe('Phase 2 auth and family endpoints', () => {
+  it('rejects unverified password tokens with EMAIL_NOT_VERIFIED', async () => {
+    firebaseAdminAuth.verifyIdToken.mockResolvedValue({
+      uid: userA.firebaseUid,
+      email: userA.email,
+      email_verified: false,
+      firebase: { sign_in_provider: 'password' },
+    });
+    const response = await withAuth('/api/v1/users/me');
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(UserModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it('accepts verified password tokens and Google tokens', async () => {
+    firebaseAdminAuth.verifyIdToken
+      .mockResolvedValueOnce({
+        uid: userA.firebaseUid,
+        email: userA.email,
+        email_verified: true,
+        firebase: { sign_in_provider: 'password' },
+      })
+      .mockResolvedValueOnce({
+        uid: userA.firebaseUid,
+        email: userA.email,
+        email_verified: true,
+        firebase: { sign_in_provider: 'google.com' },
+      });
+    const verified = await withAuth('/api/v1/users/me');
+    const google = await withAuth('/api/v1/users/me');
+    expect(verified.status).toBe(200);
+    expect(google.status).toBe(200);
+  });
+
+  it('rejects unverified password tokens on register-profile before creating a user', async () => {
+    firebaseAdminAuth.verifyIdToken.mockResolvedValue({
+      uid: userA.firebaseUid,
+      email: userA.email,
+      email_verified: false,
+      firebase: { sign_in_provider: 'password' },
+    });
+    const response = await request(app)
+      .post('/api/v1/auth/register-profile')
+      .set('Authorization', 'Bearer test-firebase-token')
+      .send({ name: 'Member A', email: userA.email, language: 'en' });
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(UserModel.create).not.toHaveBeenCalled();
+  });
+
   it('requires auth and validates device registration payloads', async () => {
     FamilyMemberModel.findOne.mockResolvedValue(membershipA);
     const unauthenticated = await request(app)

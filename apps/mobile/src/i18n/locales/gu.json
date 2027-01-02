@@ -431,7 +431,17 @@
     "registerSubtitle": "પરિવારનું ખાતું બનાવો.",
     "forgotSubtitle": "રીસેટ લિંક ઇમેઇલ કરીશું.",
     "signingIn": "લૉગ ઇન થઈ રહ્યું છે...",
-    "creatingAccount": "ખાતું બની રહ્યું છે..."
+    "creatingAccount": "ખાતું બની રહ્યું છે...",
+    "continueWithGoogle": "Google સાથે આગળ વધો",
+    "or": "અથવા",
+    "googleExpoGoNotice": "Google સાઇન-ઇન ફક્ત ઇન્સ્ટોલ કરેલા એપમાં કામ કરે છે.",
+    "verifyTitle": "તમારો ઇમેઇલ ચકાસો",
+    "verifySubtitle": "આગળ વધવા માટે ઇમેઇલ ચકાસો.",
+    "verifyMessage": "અમે {{email}} પર ચકાસણી લિંક મોકલી છે. લિંક ખોલો, પછી મેં ચકાસ્યું ટૅપ કરો.",
+    "iHaveVerified": "મેં ચકાસ્યું",
+    "resendEmail": "ઇમેઇલ ફરી મોકલો",
+    "resendCooldown": "{{seconds}}s માં ફરી મોકલો",
+    "useDifferentEmail": "અલગ ઇમેઇલ ઉપયોગ કરો / લૉગ આઉટ"
   },
   "family": {
     "setupTitle": "તમારું પરિવાર સ્થાન શરૂ કરો",
@@ -520,6 +530,7 @@
     "weakPassword": "ઓછામાં ઓછા 6 અક્ષરનો મજબૂત પાસવર્ડ પસંદ કરો.",
     "network": "કનેક્ટ થઈ શક્યું નથી. ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો.",
     "tooManyRequests": "ઘણી વિનંતીઓ થઈ છે. કૃપા કરીને થોડી વાર પછી ફરી પ્રયાસ કરો.",
+    "accountExistsDifferentCredential": "આ ઇમેઇલ માટે બીજી સાઇન-ઇન પદ્ધતિ છે. પહેલા ઇમેઇલ/પાસવર્ડથી લૉગ ઇન કરો.",
     "invalidEmailFirebase": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
     "familyCodeNotFound": "આ પરિવાર કોડ મળ્યો નથી. તપાસીને ફરી પ્રયાસ કરો.",
     "alreadyInFamily": "તમે પહેલેથી સક્રિય પરિવારમાં છો.",

@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
+import Constants from 'expo-constants';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
@@ -9,6 +10,7 @@ import {
   CompactHero,
   PrimaryButton,
   ScrollScreen,
+  SecondaryButton,
   TextButton,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
@@ -20,7 +22,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ navigation }: Props) {
   const { t } = useTranslation();
-  const { register } = useAuth();
+  const { register, googleLogin } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,7 +43,8 @@ export function RegisterScreen({ navigation }: Props) {
 
     setSubmitting(true);
     try {
-      await register(name, email, password);
+      const user = await register(name, email, password);
+      navigation.navigate('VerifyEmail', { email: user.email ?? email.trim() });
     } catch (submitError) {
       setError(friendlyError(submitError, t));
     } finally {
@@ -109,6 +112,20 @@ export function RegisterScreen({ navigation }: Props) {
             disabled={submitting}
           />
       </AppCard>
+      <View style={styles.divider}>
+        <View style={styles.line} />
+        <Text style={styles.dividerText}>{t('auth.or')}</Text>
+        <View style={styles.line} />
+      </View>
+      {Constants.executionEnvironment === 'storeClient' ? (
+        <Text style={styles.notice}>{t('auth.googleExpoGoNotice')}</Text>
+      ) : null}
+      <SecondaryButton
+        label={t('auth.continueWithGoogle')}
+        icon="google"
+        onPress={() => void googleLogin().catch((googleError) => setError(friendlyError(googleError, t)))}
+        disabled={submitting}
+      />
       <TextButton
         label={`${t('auth.alreadyAccount')} ${t('app.login')}`}
         onPress={() => navigation.navigate('Login')}
@@ -122,4 +139,8 @@ export function RegisterScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   authBody: { marginTop: spacing.xl * 2, paddingBottom: spacing.xxl },
   centeredLink: { alignSelf: 'center' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  line: { flex: 1, height: 1, backgroundColor: appColors.border },
+  dividerText: { color: appColors.secondaryText },
+  notice: { color: appColors.secondaryText, textAlign: 'center' },
 });

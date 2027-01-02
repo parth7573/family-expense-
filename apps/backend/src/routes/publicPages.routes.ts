@@ -28,7 +28,7 @@ publicPagesRouter.get('/privacy', validate({ params: emptyParamsSchema, query: e
 <main>
 <h1>Spendoc privacy policy</h1>
 <p>Spendoc stores account identifiers and profile information, family membership and settings, expenses and budgets, documents and receipts that members upload, notification preferences, and device tokens when notification delivery is enabled.</p>
-<p>Firebase Authentication is used to sign in. App data is stored by the Spendoc service in MongoDB, and uploaded images and documents are stored by Cloudinary. Data is used to provide family expense tracking, reports, document storage, and notifications. Family members can see data shared within their family according to their app role.</p>
+<p>Firebase Authentication is used to sign in, including email/password and Google Sign-In. Google Sign-In provides your Google name, email address, and profile photo when available. App data is stored by the Spendoc service in MongoDB, and uploaded images and documents are stored by Cloudinary. Data is used to provide family expense tracking, reports, document storage, and notifications. Family members can see data shared within their family according to their app role.</p>
 <p>Uploaded documents and financial records can contain sensitive information. Do not upload information you do not want shared with your family. Access is limited by authenticated account and family membership.</p>
 <p>You can request account deletion from Profile in the app. See <a href="/account-deletion">account deletion instructions</a>. Shared financial records may be retained in anonymized form to preserve the family's history.</p>
 <p>This policy applies to the Spendoc mobile app and its API. The service does not sell personal information.</p>

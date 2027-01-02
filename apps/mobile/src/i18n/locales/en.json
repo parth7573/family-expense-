@@ -431,7 +431,17 @@
     "registerSubtitle": "Create your family account.",
     "forgotSubtitle": "We'll email you a reset link.",
     "signingIn": "Signing in...",
-    "creatingAccount": "Creating account..."
+    "creatingAccount": "Creating account...",
+    "continueWithGoogle": "Continue with Google",
+    "or": "or",
+    "googleExpoGoNotice": "Google sign-in works only in the installed app.",
+    "verifyTitle": "Verify your email",
+    "verifySubtitle": "Confirm your email to continue.",
+    "verifyMessage": "We sent a verification link to {{email}}. Open the link, then tap I have verified.",
+    "iHaveVerified": "I have verified",
+    "resendEmail": "Resend email",
+    "resendCooldown": "Resend in {{seconds}}s",
+    "useDifferentEmail": "Use a different email / Log out"
   },
   "family": {
     "setupTitle": "Start your family space",
@@ -520,6 +530,7 @@
     "weakPassword": "Choose a stronger password with at least 6 characters.",
     "network": "Couldn't connect. Check your internet connection and try again.",
     "tooManyRequests": "Too many requests. Please wait a moment before trying again.",
+    "accountExistsDifferentCredential": "This email already has another sign-in method. Log in with email/password first.",
     "invalidEmailFirebase": "Enter a valid email address.",
     "familyCodeNotFound": "That family code was not found. Check it and try again.",
     "alreadyInFamily": "You already belong to an active family.",

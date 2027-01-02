@@ -40,6 +40,7 @@ const firebaseCodeKeys: Record<string, string> = {
   'auth/invalid-email': 'errors.invalidEmailFirebase',
   'auth/network-request-failed': 'errors.network',
   'auth/too-many-requests': 'errors.tooManyRequests',
+  'auth/account-exists-with-different-credential': 'errors.accountExistsDifferentCredential',
 };
 
 export function friendlyError(error: unknown, t: TFunction): string {

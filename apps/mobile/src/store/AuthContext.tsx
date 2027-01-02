@@ -1,5 +1,12 @@
 import axios, { type AxiosResponse } from 'axios';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import Constants from 'expo-constants';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reload,
+  signInWithCredential,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import {
   createContext,
   useCallback,
@@ -11,7 +18,12 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { apiClient, isMissingProfileError } from '../services/api/client';
-import { loginWithEmail, logoutFromFirebase, registerWithEmail } from '../services/api/auth';
+import {
+  loginWithEmail,
+  logoutFromFirebase,
+  registerWithEmail,
+  resendEmailVerification,
+} from '../services/api/auth';
 import { getFamily } from '../services/api/families';
 import { firebaseAuth } from '../services/firebase';
 import i18n from '../i18n';
@@ -26,9 +38,13 @@ interface AuthContextValue {
   family: FamilyDetails | null;
   loading: boolean;
   authError: string;
+  verificationEmail: string | null;
   clearAuthError: () => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<FirebaseUser>;
+  googleLogin: () => Promise<void>;
+  verifyEmail: () => Promise<void>;
+  resendVerification: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   logout: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -42,6 +58,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [family, setFamily] = useState<FamilyDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const authFlowInProgress = useRef(false);
   useDeviceRegistration(Boolean(firebaseUser));
 
@@ -73,30 +90,92 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setFirebaseUser(signedInUser);
   }, []);
 
-  const completeSignIn = useCallback(
-    async (
-      authenticate: () => Promise<FirebaseUser>,
-      nameForUser: (signedInUser: FirebaseUser) => string,
-      registerProfileFirst: boolean,
-    ) => {
-      authFlowInProgress.current = true;
-      setLoading(true);
-      setAuthError('');
-      try {
-        const signedInUser = await authenticate();
-        const name = nameForUser(signedInUser);
-        if (registerProfileFirst) await registerProfile(signedInUser, name);
-        await loadProfile(signedInUser, name);
-      } catch (error) {
-        setAuthError(friendlyError(error, i18n.t));
+  const login = useCallback(async (email: string, password: string) => {
+    authFlowInProgress.current = true;
+    setLoading(true);
+    setAuthError('');
+    try {
+      const signedInUser = await loginWithEmail(email, password);
+      if (
+        signedInUser.providerData.some((provider) => provider.providerId === 'password') &&
+        !signedInUser.emailVerified
+      ) {
+        setVerificationEmail(email);
+        const error = new Error('Email verification required.');
+        Object.assign(error, { code: 'EMAIL_NOT_VERIFIED' });
         throw error;
-      } finally {
-        authFlowInProgress.current = false;
-        setLoading(false);
       }
-    },
-    [loadProfile],
-  );
+      await loadProfile(signedInUser);
+    } catch (error) {
+      setAuthError(friendlyError(error, i18n.t));
+      throw error;
+    } finally {
+      authFlowInProgress.current = false;
+      setLoading(false);
+    }
+  }, [loadProfile]);
+
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    authFlowInProgress.current = true;
+    setLoading(true);
+    setAuthError('');
+    try {
+      const signedInUser = await registerWithEmail(name, email, password);
+      setVerificationEmail(signedInUser.email ?? email.trim());
+      setFirebaseUser(signedInUser);
+      return signedInUser;
+    } catch (error) {
+      setAuthError(friendlyError(error, i18n.t));
+      throw error;
+    } finally {
+      authFlowInProgress.current = false;
+      setLoading(false);
+    }
+  }, []);
+
+  const googleLogin = useCallback(async () => {
+    authFlowInProgress.current = true;
+    setLoading(true);
+    setAuthError('');
+    try {
+      const GoogleSignin = loadGoogleSignin();
+      if (!GoogleSignin) throw new Error('Google sign-in is unavailable in Expo Go.');
+      await GoogleSignin.hasPlayServices();
+      const response = await GoogleSignin.signIn();
+      if (response.type === 'cancelled') return;
+      const idToken = response.data.idToken;
+      if (!idToken) throw new Error('Google did not return an ID token.');
+      const credential = GoogleAuthProvider.credential(idToken);
+      const result = await signInWithCredential(firebaseAuth, credential);
+      await loadProfile(result.user);
+    } catch (error) {
+      if (isGoogleCancel(error)) return;
+      setAuthError(friendlyError(error, i18n.t));
+      throw error;
+    } finally {
+      authFlowInProgress.current = false;
+      setLoading(false);
+    }
+  }, [loadProfile]);
+
+  const verifyEmail = useCallback(async () => {
+    const currentUser = firebaseAuth.currentUser;
+    if (!currentUser) throw new Error('Please log in again.');
+    await reload(currentUser);
+    if (!currentUser.emailVerified) {
+      const error = new Error('Email verification required.');
+      Object.assign(error, { code: 'EMAIL_NOT_VERIFIED' });
+      throw error;
+    }
+    await loadProfile(currentUser);
+    setVerificationEmail(null);
+  }, [loadProfile]);
+
+  const resendVerification = useCallback(async () => {
+    const currentUser = firebaseAuth.currentUser;
+    if (!currentUser) throw new Error('Please log in again.');
+    await resendEmailVerification(currentUser);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -116,6 +195,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setLoading(true);
       void loadProfile(nextUser)
         .catch((error: unknown) => {
+          if (axios.isAxiosError<{ code?: unknown }>(error) && error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+            setVerificationEmail(nextUser.email ?? null);
+          }
           console.error('Unable to restore the signed-in profile:', error);
           setAuthError(friendlyError(error, i18n.t));
           setUser(null);
@@ -132,22 +214,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, [loadProfile]);
 
-  const login = useCallback(
-    async (email: string, password: string) =>
-      completeSignIn(() => loginWithEmail(email, password), getDisplayName, false),
-    [completeSignIn],
-  );
-
-  const register = useCallback(
-    async (name: string, email: string, password: string) =>
-      completeSignIn(
-        () => registerWithEmail(name, email, password),
-        () => name,
-        true,
-      ),
-    [completeSignIn],
-  );
-
   const refreshProfile = useCallback(async () => {
     const currentUser = firebaseAuth.currentUser;
     if (!currentUser) return;
@@ -161,6 +227,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const logout = useCallback(async () => {
     setAuthError('');
+    setVerificationEmail(null);
+    try {
+      const GoogleSignin = loadGoogleSignin();
+      await GoogleSignin?.signOut();
+    } catch (error) {
+      console.warn('Google sign-out failed:', error);
+    }
     await logoutFromFirebase();
   }, []);
 
@@ -178,15 +251,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
       family,
       loading,
       authError,
+      verificationEmail,
       clearAuthError,
       login,
       register,
+      googleLogin,
+      verifyEmail,
+      resendVerification,
       refreshProfile,
       logout,
       deleteAccount,
     }),
     [
       authError,
+      verificationEmail,
       clearAuthError,
       deleteAccount,
       family,
@@ -196,6 +274,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       logout,
       refreshProfile,
       register,
+      googleLogin,
+      verifyEmail,
+      resendVerification,
       user,
     ],
   );
@@ -211,6 +292,43 @@ export function useAuth(): AuthContextValue {
 
 function getDisplayName(signedInUser: FirebaseUser): string {
   return signedInUser.displayName?.trim() || signedInUser.email?.split('@')[0] || 'Family member';
+}
+
+type GoogleSigninModule = {
+  GoogleSignin: {
+    configure: (options: { webClientId: string }) => void;
+    hasPlayServices: () => Promise<boolean>;
+    signIn: () => Promise<
+      | { type: 'success'; data: { idToken: string | null } }
+      | { type: 'cancelled' }
+    >;
+    signOut: () => Promise<void>;
+  };
+};
+
+function loadGoogleSignin(): GoogleSigninModule['GoogleSignin'] | null {
+  if (Constants.executionEnvironment === 'storeClient') return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const module = require('@react-native-google-signin/google-signin') as GoogleSigninModule;
+    const GoogleSignin = module.GoogleSignin;
+    GoogleSignin.configure({
+      webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
+    });
+    return GoogleSignin;
+  } catch (error) {
+    console.warn('Google Sign-In module load failed:', error);
+    return null;
+  }
+}
+
+function isGoogleCancel(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error.code === 'SIGN_IN_CANCELLED' || error.code === '12501')
+  );
 }
 
 async function registerProfile(signedInUser: FirebaseUser, name: string): Promise<void> {

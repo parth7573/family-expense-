@@ -30,7 +30,7 @@
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:309233344889:web:c3af2fd678ef8667498fa8",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "309233344889",
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "family-expense-manager-a1f3e.firebasestorage.app",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "309233344889-etm9rk11hp77fhrh0216v7cv2jldi40c.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": ""
       }
     },
     "production": {

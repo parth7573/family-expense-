@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "seed:categories": "npm run build --workspace @family-expense-manager/shared && ts-node-dev --transpile-only scripts/seed-categories.ts",
     "pretest": "npm run build --workspace @family-expense-manager/shared",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "verify-existing-users": "ts-node-dev --transpile-only scripts/verify-existing-users.ts"
   },
   "dependencies": {
     "@family-expense-manager/shared": "*",

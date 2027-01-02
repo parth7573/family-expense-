@@ -431,7 +431,17 @@
     "registerSubtitle": "परिवार का खाता बनाएं।",
     "forgotSubtitle": "हम रीसेट लिंक ईमेल करेंगे।",
     "signingIn": "लॉग इन हो रहा है...",
-    "creatingAccount": "खाता बनाया जा रहा है..."
+    "creatingAccount": "खाता बनाया जा रहा है...",
+    "continueWithGoogle": "Google से आगे बढ़ें",
+    "or": "या",
+    "googleExpoGoNotice": "Google साइन-इन केवल इंस्टॉल किए गए ऐप में काम करता है।",
+    "verifyTitle": "अपना ईमेल सत्यापित करें",
+    "verifySubtitle": "आगे बढ़ने के लिए ईमेल सत्यापित करें।",
+    "verifyMessage": "हमने {{email}} पर सत्यापन लिंक भेजा है। लिंक खोलें, फिर मैंने सत्यापित किया पर टैप करें।",
+    "iHaveVerified": "मैंने सत्यापित किया",
+    "resendEmail": "ईमेल फिर भेजें",
+    "resendCooldown": "{{seconds}}s में फिर भेजें",
+    "useDifferentEmail": "दूसरा ईमेल इस्तेमाल करें / लॉग आउट"
   },
   "family": {
     "setupTitle": "अपना परिवार स्थान शुरू करें",
@@ -520,6 +530,7 @@
     "weakPassword": "कम से कम 6 अक्षर का मजबूत पासवर्ड चुनें।",
     "network": "कनेक्ट नहीं हो सका। इंटरनेट जांचकर फिर कोशिश करें।",
     "tooManyRequests": "बहुत अधिक अनुरोध हुए हैं। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+    "accountExistsDifferentCredential": "इस ईमेल की दूसरी साइन-इन विधि है। पहले ईमेल/पासवर्ड से लॉग इन करें।",
     "invalidEmailFirebase": "सही ईमेल पता डालें।",
     "familyCodeNotFound": "यह परिवार कोड नहीं मिला। जांचकर फिर कोशिश करें।",
     "alreadyInFamily": "आप पहले से किसी सक्रिय परिवार में हैं।",

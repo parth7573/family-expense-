@@ -9,7 +9,7 @@ import type { RootStackParamList } from './types';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
-  const { user, family, loading } = useAuth();
+  const { user, family, loading, verificationEmail } = useAuth();
 
   if (loading) {
     return (
@@ -23,6 +23,12 @@ export function RootNavigator() {
       >
         <ActivityIndicator size="large" />
       </Surface>
+    );
+  }
+
+  if (!user && verificationEmail) {
+    return (
+      <AuthNavigator initialRouteName="VerifyEmail" verificationEmail={verificationEmail} />
     );
   }
 

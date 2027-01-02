@@ -10,6 +10,11 @@ export const registerProfile: RequestHandler = asyncHandler(async (request, resp
     throw new AppError('A Firebase account with an email address is required.', 401);
   }
 
+  const provider = identity.firebase?.sign_in_provider;
+  if (provider === 'password' && identity.email_verified !== true) {
+    throw new AppError('Verify your email address to continue.', 403, [], 'EMAIL_NOT_VERIFIED');
+  }
+
   const { name, email, phone, language } = request.body as {
     name: string;
     email: string;

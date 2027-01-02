@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -15,7 +16,12 @@ export async function registerWithEmail(
 ): Promise<User> {
   const credentials = await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password);
   await updateProfile(credentials.user, { displayName: name.trim() });
+  await sendEmailVerification(credentials.user);
   return credentials.user;
+}
+
+export async function resendEmailVerification(user: User): Promise<void> {
+  await sendEmailVerification(user);
 }
 
 export async function loginWithEmail(email: string, password: string): Promise<User> {

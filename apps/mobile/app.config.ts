@@ -56,6 +56,7 @@ export default ({ config }: { config?: Record<string, unknown> }) => {
     firebasePluginOptions.ios = { googleServicesFile: googleServiceInfoPlist };
   }
   plugins.push(['@react-native-firebase/app', firebasePluginOptions]);
+  plugins.push('@react-native-google-signin/google-signin');
   plugins.push('./plugins/withFirebaseManifestFix');
 
   const android = {

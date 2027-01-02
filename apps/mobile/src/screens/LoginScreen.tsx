@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native';
+import Constants from 'expo-constants';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import {
   AppCard,
@@ -9,6 +10,7 @@ import {
   CompactHero,
   PrimaryButton,
   ScrollScreen,
+  SecondaryButton,
   TextButton,
 } from '../components/ui';
 import type { AuthStackParamList } from '../navigation/types';
@@ -20,7 +22,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
   const { t } = useTranslation();
-  const { login, authError, clearAuthError } = useAuth();
+  const { login, googleLogin, authError, clearAuthError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -39,6 +41,10 @@ export function LoginScreen({ navigation }: Props) {
     try {
       await login(email, password);
     } catch (submitError) {
+      if (hasCode(submitError, 'EMAIL_NOT_VERIFIED')) {
+        navigation.navigate('VerifyEmail', { email: email.trim() });
+        return;
+      }
       setError(friendlyError(submitError, t));
     } finally {
       setSubmitting(false);
@@ -91,6 +97,20 @@ export function LoginScreen({ navigation }: Props) {
             disabled={submitting}
           />
       </AppCard>
+      <View style={styles.divider}>
+        <View style={styles.line} />
+        <Text style={styles.dividerText}>{t('auth.or')}</Text>
+        <View style={styles.line} />
+      </View>
+      {Constants.executionEnvironment === 'storeClient' ? (
+        <Text style={styles.notice}>{t('auth.googleExpoGoNotice')}</Text>
+      ) : null}
+      <SecondaryButton
+        label={t('auth.continueWithGoogle')}
+        icon="google"
+        onPress={() => void googleLogin().catch((googleError) => setError(friendlyError(googleError, t)))}
+        disabled={submitting}
+      />
       <TextButton
         label={`${t('auth.noAccount')} ${t('app.register')}`}
         onPress={() => navigation.navigate('Register')}
@@ -105,4 +125,12 @@ const styles = StyleSheet.create({
   authBody: { marginTop: spacing.xl * 2, paddingBottom: spacing.xxl },
   forgotLink: { alignSelf: 'flex-end' },
   centeredLink: { alignSelf: 'center' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  line: { flex: 1, height: 1, backgroundColor: appColors.border },
+  dividerText: { color: appColors.secondaryText },
+  notice: { color: appColors.secondaryText, textAlign: 'center' },
 });
+
+function hasCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+}

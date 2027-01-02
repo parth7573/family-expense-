@@ -14,6 +14,7 @@ const invalidCredentials = (): AppError =>
 export const firebaseTokenMiddleware: RequestHandler = asyncHandler(
   async (request, _response, next) => {
     if (request.firebaseIdentity) {
+      assertVerifiedPasswordIdentity(request.firebaseIdentity);
       next();
       return;
     }
@@ -25,11 +26,14 @@ export const firebaseTokenMiddleware: RequestHandler = asyncHandler(
       throw invalidCredentials();
     }
 
+    let identity;
     try {
-      request.firebaseIdentity = await firebaseAdminAuth.verifyIdToken(match[1]);
+      identity = await firebaseAdminAuth.verifyIdToken(match[1]);
     } catch {
       throw invalidCredentials();
     }
+    request.firebaseIdentity = identity;
+    assertVerifiedPasswordIdentity(identity);
 
     next();
   },
@@ -122,6 +126,18 @@ export const requireFamilyMember: RequestHandler = asyncHandler(
 
 function isDuplicateKeyError(error: unknown): error is { code: number } {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
+function assertVerifiedPasswordIdentity(identity: {
+  email_verified?: boolean;
+  firebase?: { sign_in_provider?: string };
+}): void {
+  if (
+    identity.firebase?.sign_in_provider === 'password' &&
+    identity.email_verified !== true
+  ) {
+    throw new AppError('Verify your email address to continue.', 403, [], 'EMAIL_NOT_VERIFIED');
+  }
 }
 
 export const requireFamilyAdmin: RequestHandler = (request, _response, next) => {
